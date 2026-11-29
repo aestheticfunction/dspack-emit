@@ -130,6 +130,9 @@ Both versions are emitted from the same mapping result.
   the mapping, the independent validator results and the limitations. A consumer that compiles a 1.0 catalog itself
   registers `catalogCompanionSchemas(catalog)` beside it.
 
+What "1.0" covers today: the **catalog** (validated against the official specification schema). Surfaces are still
+emitted as 0.9.1 **messages**, and nothing here **renders** 1.0, so this is not complete A2UI 1.0 support.
+
 ## Validation (the hard gate)
 
 "Passes A2UI catalog schema validation" is operationalized as three ajv gates

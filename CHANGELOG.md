@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased (proposed 0.8.0)
+## 0.8.0 — 2026-11-29
+
+**Scope of this release: A2UI 1.0 *catalog* conformance only.** It does not emit A2UI 1.0 messages:
+`emitSurface` still produces 0.9.1 messages (`version: "v0.9"`). It does not render 1.0 either. This release is not
+complete A2UI 1.0 support. 1.0 message emission is planned for 0.9.0; dual-version rendering belongs to the consumers.
 
 ### A2UI 1.0 catalog conformance (P1a)
 

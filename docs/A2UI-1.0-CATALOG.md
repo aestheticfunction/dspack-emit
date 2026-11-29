@@ -1,6 +1,6 @@
 # The A2UI 1.0 catalog (P1a)
 
-**Status:** P1a, catalog conformance only. The 1.0 catalog is emitted alongside 0.9.1 from the same mapping result. Message emission in 1.0 form is P1b; rendering both versions is P2b. Neither is done here, and nothing below claims either.
+**Status:** released in dspack-emit 0.8.0. P1a, catalog conformance only. The 1.0 catalog is emitted alongside 0.9.1 from the same mapping result. Message emission in 1.0 form is P1b; rendering both versions is P2b. Neither is done here, and nothing below claims either.
 
 **Pinned upstream:** a2ui-project/a2ui at `36725eee042da90c526f469f94246f96e16fdc35`, the commit of dspack-studio's P0 baseline ([`fixtures/a2ui/PIN.md`](../fixtures/a2ui/PIN.md)). Upstream has no specification tags, so this is re-verified and re-vendored at release.
 
