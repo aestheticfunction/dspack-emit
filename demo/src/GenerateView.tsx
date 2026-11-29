@@ -41,7 +41,7 @@ type PipelineEvent =
   | { type: "start"; intent: string; prompt: string; adapterId: string; ruleIds: string[] }
   | { type: "attempt"; index: number; model?: string; surface: unknown; gates: GateReport[]; findings: Finding[] }
   | { type: "repair"; index: number; message: string }
-  | { type: "emitted"; validations: Array<{ a2uiVersion: string; gates: Array<{ gate: string; name: string; pass: boolean }> }>; warnings: Array<{ code: string; message: string }> }
+  | { type: "emitted"; validations: Array<{ a2uiVersion: string; gates: Array<{ gate: string; name: string; pass: boolean }>; instancesGated?: boolean }>; warnings: Array<{ code: string; message: string }> }
   | { type: "done"; outcome: string; exitCode: number; report: unknown; surfaceMessages?: { messages: unknown[] } }
   | { type: "error"; exitCode: number; message: string };
 
@@ -220,8 +220,8 @@ export function GenerateView({
         <section style={s.card} data-testid="emitter-gates">
           <h2 style={s.h2}>Emitted to A2UI</h2>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {emitted.validations.flatMap((validation) =>
-              validation.gates.map((gate) => (
+            {emitted.validations.flatMap((validation) => [
+              ...validation.gates.map((gate) => (
                 <span
                   key={`${validation.a2uiVersion}-${gate.gate}`}
                   data-testid={`gate-${gate.gate}-${validation.a2uiVersion}`}
@@ -230,7 +230,16 @@ export function GenerateView({
                   [{validation.a2uiVersion}] {gate.gate} {gate.name}: {gate.pass ? "PASS" : "FAIL"}
                 </span>
               )),
-            )}
+              // The messages are gated as instances only against the catalog of their own protocol version: say so,
+              // rather than leave the instance gate out silently (dspack-gen report: instancesGated).
+              ...(validation.instancesGated === false && !validation.gates.some((g) => g.gate === "A3")
+                ? [
+                    <span key={`${validation.a2uiVersion}-A3`} data-testid={`gate-A3-${validation.a2uiVersion}`} style={s.chip}>
+                      [{validation.a2uiVersion}] A3 instance: not gated (the messages are another A2UI version)
+                    </span>,
+                  ]
+                : []),
+            ])}
           </div>
           {emitted.warnings.length > 0 && (
             <p style={s.note}>
