@@ -13,6 +13,7 @@ export { ProfileParseError, type ParseIssue, type SurfaceV2 } from "./transform/
 export type { SurfaceFidelityEntry } from "./types.js";
 export { scaffoldProfile, type ScaffoldOptions, type ScaffoldResult, type ScaffoldNote } from "./transform/scaffold.js";
 export { validateCatalog, extractInstances, catalogCompanionSchemas, type ValidationReport, type GateResult } from "./validate/ajv.js";
+export { a2uiDialect, a2uiVersionOfEnvelope, A2UI_MESSAGE_VERSIONS, type A2uiDialect } from "./targets/a2ui/dialect.js";
 export {
   emitSurface,
   slug,

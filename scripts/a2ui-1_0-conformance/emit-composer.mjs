@@ -18,12 +18,35 @@ for (const [name, [c, p]] of Object.entries(refs)) {
     result.catalogs[v] = t.catalog;
     result["gates_" + v] = t.validation ? Object.fromEntries(Object.entries(t.validation).map(([k, g]) => [k, g?.pass ?? g?.ok ?? g])) : null;
   }
+  // Each worked example in the default protocol (0.9.1), and, where the build supports it, in 1.0 from the same
+  // emitter (P1b: emitSurface({ a2uiVersion })).
+  const v1 = typeof emit.a2uiDialect === "function";
+  if (v1) result["surfaces_1.0"] = [];
   for (const ex of doc.examples ?? []) {
+    const surfaceId = ex.id.replace(/[^a-z0-9]+/g, "_");
     try {
-      const r = emit.emitSurface(ex.surface, doc, { profile, surfaceId: ex.id.replace(/[^a-z0-9]+/g, "_") });
+      const r = emit.emitSurface(ex.surface, doc, { profile, surfaceId });
       result.surfaces.push({ id: ex.id, messages: r.messages, warnings: r.warnings.length });
     } catch (e) {
       result.surfaces.push({ id: ex.id, refused: String(e.message ?? e).slice(0, 200) });
+    }
+    if (v1) {
+      try {
+        const r = emit.emitSurface(ex.surface, doc, { profile, surfaceId, a2uiVersion: "1.0" });
+        result["surfaces_1.0"].push({ id: ex.id, messages: r.messages, warnings: r.warnings.map((w) => w.code) });
+      } catch (e) {
+        result["surfaces_1.0"].push({ id: ex.id, refused: String(e.message ?? e).slice(0, 200) });
+      }
+    }
+  }
+  // The real shadcn/ui v3 ARIA cases, beside its worked examples: a Skeleton hidden from assistive technology.
+  if (v1 && name === "shadcn-v3") {
+    const probe = { dspackSurface: "0.1", system: doc.name, intent: "loading-placeholder", root: { component: "skeleton", props: { className: "h-4 w-[250px]", "aria-hidden": true } } };
+    try {
+      const r = emit.emitSurface(probe, doc, { profile, surfaceId: "probe_skeleton", a2uiVersion: "1.0" });
+      result["surfaces_1.0"].push({ id: "probe.skeleton-hidden", messages: r.messages, warnings: r.warnings.map((w) => w.code) });
+    } catch (e) {
+      result["surfaces_1.0"].push({ id: "probe.skeleton-hidden", refused: String(e.message ?? e).slice(0, 200) });
     }
   }
   writeFileSync(`${out}/emitted-${name}.json`, JSON.stringify(result, null, 1));

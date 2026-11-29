@@ -33,10 +33,11 @@
  *  - A2UI requires declarative actions the surface format does not express;
  *    they are synthesized (deterministic event-name slug) and recorded as
  *    warnings, not silently invented.
- *  - The message envelope is A2UI v0.9 (`version: "v0.9"`), the version the
- *    maintained renderers speak. The emitted component instances themselves
- *    are version-independent and instance-validate (gate A3) against both
- *    generated catalogs.
+ *  - Messages are emitted in one protocol version, A2UI 0.9.1 by default (`version: "v0.9"`, the version the
+ *    maintained renderers speak) or 1.0 (`a2uiVersion: "1.0"`). One engine builds the component instances; the
+ *    version decides only how they are written (dialect.ts, toVersion() below): the envelope, the catalog the
+ *    surface names, where surface metadata goes, and where an ARIA property goes. 0.9.1 output is byte-identical
+ *    to what this emitter has always produced.
  */
 import type { DspackDoc, DspackSurface, Json, SurfaceFidelityEntry, SurfaceNode, Warning } from "../../types.js";
 import { shadcnProfile, type ComponentPlan, type Profile } from "../../transform/profiles.js";
@@ -46,6 +47,8 @@ import { Band, Diagnostics, Phase } from "./diagnostics.js";
 import { surfaceModelOf } from "../../transform/desugar.js";
 import { validateProfileAgainstContract } from "../../transform/validate-v2.js";
 import { describeSelector, emptySurfaceModel, isCollect, WriteOrder, type Collect, type Donation, type Route, type Selector, type SurfaceModel } from "../../transform/model.js";
+import type { A2uiVersion } from "../../types.js";
+import { a2uiDialect, type A2uiDialect } from "./dialect.js";
 
 export class EmitSurfaceError extends Error {
   constructor(
@@ -58,7 +61,7 @@ export class EmitSurfaceError extends Error {
 }
 
 export interface EmitSurfaceResult {
-  /** The A2UI v0.9 message array (createSurface + updateComponents). */
+  /** The A2UI message array (createSurface + updateComponents), in the requested protocol version. */
   messages: Json[];
   /** Every synthesis/drop performed — nothing is silent. */
   warnings: Warning[];
@@ -75,6 +78,11 @@ export interface EmitSurfaceOptions {
   profile?: Profile;
   /** Defaults to a slug of the surface intent. */
   surfaceId?: string;
+  /**
+   * The A2UI protocol version to write the messages in: "0.9.1" (the default, byte-identical to before) or "1.0".
+   * Any other value is refused.
+   */
+  a2uiVersion?: A2uiVersion;
 }
 
 export function emitSurface(
@@ -83,6 +91,13 @@ export function emitSurface(
   options: EmitSurfaceOptions = {},
 ): EmitSurfaceResult {
   const profile = options.profile ?? shadcnProfile;
+  let dialect: A2uiDialect;
+  try {
+    // Only an omitted option means the default; any value given, null included, must name a supported version.
+    dialect = a2uiDialect(options.a2uiVersion === undefined ? "0.9.1" : options.a2uiVersion);
+  } catch (e) {
+    throw new EmitSurfaceError((e as Error).message, "$");
+  }
   if (surface.dspackSurface !== "0.1") {
     throw new EmitSurfaceError(
       `unsupported dspackSurface version '${surface.dspackSurface}' (this emitter targets 0.1)`,
@@ -129,22 +144,140 @@ export function emitSurface(
   const primaryHex = primaryColor(doc, profile);
   if (primaryHex) theme.primaryColor = primaryHex;
 
-  const messages: Json[] = [
-    {
-      version: "v0.9",
-      createSurface: {
-        surfaceId,
-        catalogId: `${profile.catalogIdBase}/v0_9_1/catalog.json`,
-        theme,
-      },
-    },
-    {
-      version: "v0.9",
-      updateComponents: { surfaceId, components: emitter.components },
-    },
-  ];
   void rootId; // root is components[0] by construction (pre-order emission)
-  return { messages, warnings: emitter.diagnostics.ordered(), fidelity: emitter.diagnostics.orderedFidelity() };
+  const warnings = emitter.diagnostics.ordered();
+  const fidelity = emitter.diagnostics.orderedFidelity();
+  if (dialect.a2uiVersion === "0.9.1") {
+    const messages: Json[] = [
+      {
+        version: "v0.9",
+        createSurface: {
+          surfaceId,
+          catalogId: `${profile.catalogIdBase}/v0_9_1/catalog.json`,
+          theme,
+        },
+      },
+      {
+        version: "v0.9",
+        updateComponents: { surfaceId, components: emitter.components },
+      },
+    ];
+    return { messages, warnings, fidelity };
+  }
+  return toVersion(dialect, profile, surfaceId, theme, emitter.components, warnings, fidelity);
+}
+
+/**
+ * One dynamic value, from the dspack surface's (0.9.1) spelling into a dialect's: a binding `{ path }` and a call
+ * `{ call, args?, returnType? }` are rewritten (call arguments recursively); anything else is a literal and is kept.
+ */
+function rewriteDynamic(dialect: A2uiDialect, value: unknown): Json[keyof Json] {
+  const legacy = a2uiDialect("0.9.1");
+  const path = legacy.bindingPath(value);
+  if (path !== undefined) return dialect.binding(path) as Json[keyof Json];
+  if (value && typeof value === "object" && !Array.isArray(value) && typeof (value as Json).call === "string") {
+    const { call, args } = value as Json;
+    const rewritten = args && typeof args === "object" && !Array.isArray(args)
+      ? Object.fromEntries(Object.entries(args as Json).map(([k, v]) => [k, rewriteDynamic(dialect, v)]))
+      : undefined;
+    return dialect.call(call as string, rewritten as Json | undefined) as Json[keyof Json];
+  }
+  return value as Json[keyof Json];
+}
+
+/** Visible-name properties: a component carrying one of these names itself on screen. */
+const VISIBLE_NAME = new Set(["label", "title", "text", "caption"]);
+
+/**
+ * The same instances written in a non-default protocol version (today, 1.0). Nothing about the surface is decided
+ * here; only where things are written:
+ *  - every message carries the version's envelope, and createSurface names that version's catalog;
+ *  - 1.0 has no surface theme (a createSurface with `theme` is invalid). The design tokens it carried in 0.9.1 are
+ *    the catalog's own metadata in 1.0 (metadata.extensions.dspack_tokens, primary colour included); the agent's
+ *    display name, which is identity rather than styling, rides in createSurface.metadata.extensions;
+ *  - a design-system ARIA property moves onto the instance's `@accessibility`, as the 1.0 catalog records it
+ *    (metadata.extensions.dspack_accessibility). No accessible name is ever added: only what the surface set moves.
+ * Each move is recorded in the fidelity ledger, and an accessible name set beside a visible one is warned about,
+ * because `@accessibility.label` replaces the visible name for assistive technology.
+ */
+function toVersion(
+  dialect: A2uiDialect,
+  profile: Profile,
+  surfaceId: string,
+  theme: Json,
+  components: Json[],
+  warnings: Warning[],
+  fidelity: SurfaceFidelityEntry[],
+): EmitSurfaceResult {
+  const out: Json[] = [];
+  const extraWarnings: Warning[] = [];
+  const extraFidelity: SurfaceFidelityEntry[] = [];
+  for (const instance of components) {
+    const written: Json = {};
+    const accessibility: Json = {};
+    for (const [key, value] of Object.entries(instance)) {
+      const attribute = dialect.accessibilityAttribute(key);
+      if (key === "checks" && Array.isArray(value)) {
+        // Authored check rules are written in the dspack surface's own (0.9.1) spelling; 1.0 carries them as the
+        // Checkable trait's @checks, with each condition's bindings and calls in 1.0 form.
+        written[dialect.checksKey] = value.map((rule) => {
+          const r = rule as Json;
+          return dialect.check(rewriteDynamic(dialect, r.condition) as Json, typeof r.message === "string" ? r.message : undefined);
+        }) as unknown as Json[keyof Json];
+        extraFidelity.push({
+          source: `${String(instance.component)}#${String(instance.id)} (checks)`,
+          destination: dialect.checksKey,
+          origin: "a2ui-1.0 check mapping",
+          kind: "moved",
+          class: "maps-cleanly",
+          note: "A2UI 1.0 carries a component's checks as the Checkable trait's @checks; each condition's bindings become {\"@path\"} and calls {\"@call\"} (returnType is catalog metadata in 1.0, not part of a call).",
+        });
+      } else if (key === "action" && value && typeof value === "object" && (value as Json).event) {
+        const event = (value as Json).event as Json;
+        const context = event.context && typeof event.context === "object"
+          ? Object.fromEntries(Object.entries(event.context as Json).map(([k, v]) => [k, rewriteDynamic(dialect, v)]))
+          : event.context;
+        written.action = { ...(value as Json), event: { ...event, ...(event.context !== undefined ? { context } : {}) } } as unknown as Json[keyof Json];
+      } else if (attribute) {
+        accessibility[attribute] = value as Json[keyof Json];
+        extraFidelity.push({
+          source: `${String(instance.component)}#${String(instance.id)} (${key})`,
+          destination: `@accessibility.${attribute}`,
+          origin: "a2ui-1.0 accessibility mapping",
+          kind: "moved",
+          class: "maps-cleanly",
+          note: `A2UI 1.0 carries '${key}' as the envelope's @accessibility.${attribute} (an ARIA attribute name is not a UAX #31 identifier).`,
+        });
+      } else {
+        written[key] = value as Json[keyof Json];
+      }
+    }
+    if (Object.keys(accessibility).length > 0) {
+      written["@accessibility"] = accessibility as Json[keyof Json];
+      const visible = Object.keys(written).find((k) => VISIBLE_NAME.has(k) && typeof written[k] === "string" && (written[k] as string).trim() !== "");
+      if (accessibility.label !== undefined && visible) {
+        extraWarnings.push({
+          code: "surface-accessible-name-replaces-visible",
+          message: `${String(instance.component)}#${String(instance.id)}: @accessibility.label replaces the visible '${visible}' for assistive technology; keep the visible text inside the accessible name, or drop the label.`,
+        });
+      }
+    }
+    out.push(written);
+  }
+  extraFidelity.push({
+    source: "createSurface.theme",
+    destination: "catalog metadata.extensions.dspack_tokens; createSurface.metadata.extensions.dspack_surface",
+    origin: "a2ui-1.0 surface metadata",
+    kind: "moved",
+    class: "maps-cleanly",
+    note: "A2UI 1.0 has no surface theme. The design tokens (primary colour included) are the 1.0 catalog's metadata; the agent's display name rides in the surface's metadata extensions.",
+  });
+  const metadata = { extensions: { dspack_surface: { agentDisplayName: theme.agentDisplayName } } };
+  const messages: Json[] = [
+    { version: dialect.envelope, createSurface: { surfaceId, catalogId: dialect.catalogId(profile.catalogIdBase), metadata } },
+    { version: dialect.envelope, updateComponents: { surfaceId, components: out } },
+  ];
+  return { messages, warnings: [...warnings, ...extraWarnings], fidelity: [...fidelity, ...extraFidelity] };
 }
 
 function primaryColor(doc: DspackDoc, profile: Profile): string | null {

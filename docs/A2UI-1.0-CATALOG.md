@@ -132,6 +132,8 @@ Gating 0.9 messages against a 1.0 catalog only passed before because that catalo
 
 ## Implications for P1b
 
+P1b is implemented: see [A2UI-1.0-MESSAGES.md](A2UI-1.0-MESSAGES.md). What follows is the P1a-time record it was built from.
+
 - `emitSurface({ version: "1.0" })` should produce the following, with 0.9.1 output byte-identical:
   - `version: "1.0"`;
   - no `createSurface.theme`, and `catalogId` naming the 1.0 catalog;

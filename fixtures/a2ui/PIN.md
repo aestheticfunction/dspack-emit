@@ -9,6 +9,7 @@ Upstream has no specification tags, so a commit is the only stable reference; re
 | `common_types.v1_0.json` | `specification/v1_0/json/common_types.json` |
 | `catalog_definition.v1_0.json` | `specification/v1_0/json/catalog_definition.json` |
 | `basic-catalog.v1_0.json` | `catalogs/basic/v1/catalog.json` |
+| `agent_to_renderer.v1_0.json` | `specification/v1_0/json/agent_to_renderer.json` (test-only: the official 1.0 message schema emitted messages are checked against) |
 
 The 0.9.1 files are unchanged. `src/validate/meta/a2ui-v1_0.ts` mirrors the first two for the browser bundle, and
 `src/schema-mirrors.test.ts` keeps each mirror identical to its file here.

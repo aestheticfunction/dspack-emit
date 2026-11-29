@@ -1,0 +1,21 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`1.0 messages, against the pinned specification > 1.0 goldens: per-surface digests (separate from the 0.9.1 pins, which do not move) 1`] = `
+{
+  "delete-account": {
+    "fidelity": "af65fda6f3d90955",
+    "messages": "0826e0e96d8132d0",
+    "warnings": "fe908f24a7685bc7",
+  },
+  "ex.delete-account-confirmation": {
+    "fidelity": "af65fda6f3d90955",
+    "messages": "0826e0e96d8132d0",
+    "warnings": "fe908f24a7685bc7",
+  },
+  "ex.support-ticket-queue": {
+    "fidelity": "b1758ee831754ebb",
+    "messages": "42d3022714c73b23",
+    "warnings": "5c4de60aeae6c75a",
+  },
+}
+`;
