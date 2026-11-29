@@ -1,6 +1,6 @@
 # A2UI 1.0 messages (P1b)
 
-**Status:** P1b, message emission. Proposed for dspack-emit 0.9.0; not yet released. Together with 0.8.0's conformant catalog ([A2UI-1.0-CATALOG.md](A2UI-1.0-CATALOG.md)), dspack-emit can emit an A2UI 1.0 surface: catalog and messages. Rendering 1.0, renderer-generated 1.0 action messages, and AG-UI belong to the consumers (P2b), and nothing here claims them.
+**Status:** released in dspack-emit 0.9.0. P1b, message emission. Together with 0.8.0's conformant catalog ([A2UI-1.0-CATALOG.md](A2UI-1.0-CATALOG.md)), dspack-emit can emit an A2UI 1.0 surface: catalog and messages. Rendering 1.0, renderer-generated 1.0 action messages, and AG-UI belong to the consumers (P2b), and nothing here claims them.
 
 **Pinned upstream:** the same commit as P1a, `36725eee042da90c526f469f94246f96e16fdc35` ([fixtures/a2ui/PIN.md](../fixtures/a2ui/PIN.md)). The official message schema is vendored as `fixtures/a2ui/agent_to_renderer.v1_0.json`, for tests.
 

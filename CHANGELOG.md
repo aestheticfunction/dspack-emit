@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased (proposed 0.9.0)
+## 0.9.0 — 2026-11-29
+
+**Scope of this release: A2UI 1.0 catalogs and messages.** dspack-emit emits a conformant A2UI 1.0 catalog (0.8.0)
+and now conformant 1.0 messages. It does not render A2UI, does not generate renderer action messages, and makes no
+AG-UI interoperability claim; those belong to the consumers. 0.9.1 remains the default and is byte-identical.
 
 ### A2UI 1.0 message emission (P1b)
 
