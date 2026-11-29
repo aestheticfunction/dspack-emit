@@ -80,14 +80,21 @@ The approved mapping is applied, and nothing is invented:
   - 1.0 goldens (per-surface digests, and the readable `surface/delete-account.v1_0.surface.json`).
 - Typecheck, both CI transforms (CI now emits the 1.0 surface too), the json-render gates, `check:sync` and `test:pack` all pass.
 
-**Independent** ([scripts/a2ui-1_0-conformance](../scripts/a2ui-1_0-conformance)): Composer's Astryx and shadcn/ui v3 references, every worked example plus the Skeleton probe, emitted at 1.0 by this build's production emitter:
+**Independent** ([scripts/a2ui-1_0-conformance](../scripts/a2ui-1_0-conformance)), with dspack-studio's P0 harness and validators:
 
-| Validator | Result | Controls |
+- **The 20-surface corpus:** Composer's Astryx and shadcn/ui v3 references, every worked example plus the Skeleton probe, emitted at 1.0 by this build's production emitter. That makes 18 surfaces; 3 are refused.
+- **The seven P0 governed-instance cases**, emitted at 1.0 by composer-core's real pipeline on this build: inputs, private-input redaction, repeated items with per-item payloads, carried inputs, conditional state, and consequential confirmations. The governor is created with `messageVersion: "1.0"`; this is a consumer change prepared for the 0.9.0 adoption.
+
+| Validator | Corpus + cases | Controls |
 |---|---|---|
-| `agent_to_renderer.json` (ajv, as upstream's spec runner) | 18/18 | basic v1 surface valid; a 0.9 binding, an unknown property, a 0.9 envelope and `theme` refused, also on each reference's own messages |
-| `@a2ui/web_core` 0.16.1, strict, protocol 1.0 | 18/18 | basic v1 valid; an unknown property and a 0.9 envelope refused |
-| Python a2ui-core, strict | 18/18 | basic v1 valid; a type mismatch and an unknown component refused |
+| `agent_to_renderer.json` (ajv, as upstream's spec runner) | 25/25 | basic v1 surface valid; a 0.9 binding, an unknown property, a 0.9 envelope and `theme` refused, also on each reference's own messages |
+| `@a2ui/web_core` 0.16.1, strict, protocol 1.0 | 25/25 | basic v1 valid; an unknown property and a 0.9 envelope refused |
+| Python a2ui-core, strict | 25/25 | basic v1 valid; a type mismatch and an unknown component refused |
 | Emitter refusals | 3: the same declared casualties as at 0.9.1 | |
+| Catalog schema and Dart lint (1.0 declared) | pass, unchanged from P1a | as recorded in P1a |
+
+- With this build, the 0.9.1 and 1.0 catalogs of both references are byte-identical to the published 0.8.0's.
+- dspack-studio's P0 checks report "baseline unchanged" against its P1a baseline.
 
 **Limitations recorded, not worked around:**
 - web_core accepts a 0.9 `{path}` binding in a 1.0 message on purpose ("Either '@path' or 'path' must be provided").

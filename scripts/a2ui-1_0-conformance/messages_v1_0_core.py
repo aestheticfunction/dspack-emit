@@ -5,7 +5,7 @@ Limitation, recorded not worked around: a2ui-core checks a 1.0 component against
 not refuse an unknown property; its pass is never taken as envelope validation (messages-v1_0.mjs's schema and
 web_core checks do that). Its controls are therefore a type mismatch and an unknown component.
 
-    python -I messages_v1_0_core.py WORK
+    python -I messages_v1_0_core.py WORK [CASES_V1_0]
 """
 import copy, json, os, sys
 from a2ui.core.catalog import Catalog
@@ -48,6 +48,12 @@ for ref in ("astryx", "shadcn-v3"):
             if "updateComponents" in m:
                 m["updateComponents"]["components"][0]["component"] = "NotInCatalog"
         controls.append((f"{ref} emitted messages with an unknown component", False, run(cat, neg)[0]))
+
+if len(sys.argv) > 2:
+    cat = Catalog.from_json(json.load(open(os.path.join(work, "emitted-astryx.json")))["catalogs"]["1.0"], protocol_version="1.0")
+    for c in json.load(open(sys.argv[2]))["cases"]:
+        ok, detail = run(cat, c["messages"])
+        rows.append((f"case {c['id']}", ok, detail))
 
 trust = all(ok == exp for _, exp, ok in controls)
 json.dump({"controls": [{"name": n, "expected": "valid" if exp else "invalid", "trustworthy": ok == exp} for n, exp, ok in controls],

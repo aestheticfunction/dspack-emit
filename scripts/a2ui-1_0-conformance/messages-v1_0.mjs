@@ -3,10 +3,12 @@
 //   - the specification's message schema (agent_to_renderer.json, ajv, as upstream's spec runner uses it), with each
 //     reference's own 1.0 catalog standing at the schema's catalog.json;
 //   - @a2ui/web_core's MessageProcessor under STRICT_VALIDATION, protocol 1.0.
-//   node messages-v1_0.mjs WORK      -> prints a summary, writes WORK/result-messages-v1_0.json
+//   node messages-v1_0.mjs WORK [CASES_V1_0]   -> prints a summary, writes WORK/result-messages-v1_0.json
+// CASES_V1_0 (optional): a consumer's governed instances in 1.0 ({cases:[{id, messages}]}, e.g. dspack-studio's
+// docs/repositioning/protocol-check/p0/cases/instances.v1_0.json), checked against the Astryx 1.0 catalog.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-const [W] = process.argv.slice(2);
+const [W, CASES] = process.argv.slice(2);
 const require = createRequire(`${W}/npm/package.json`);
 const Ajv2020 = require("ajv/dist/2020").default;
 const addFormats = require("ajv-formats");
@@ -78,6 +80,16 @@ for (const ref of ["astryx", "shadcn-v3"]) {
       control(`${ref} emitted messages with ${label}: schema`, false, m.every((x) => validate(x)));
       if (!WEBCORE_LENIENT.has(label)) control(`${ref} emitted messages with ${label}: web_core`, false, webcore(catalog, m).length === 0);
     }
+  }
+}
+if (CASES) {
+  const catalog = read(`${W}/emitted-astryx.json`).catalogs["1.0"];
+  const validate = schemaValidator(catalog);
+  for (const c of read(CASES).cases) {
+    const bad = c.messages.filter((m) => !validate(m));
+    add(`case ${c.id}`, "agent_to_renderer.json (ajv)", bad.length === 0, bad.length ? JSON.stringify(validate.errors?.slice(0, 2)) : "");
+    const errs = webcore(catalog, c.messages);
+    add(`case ${c.id}`, "web_core strict 1.0", errs.length === 0, errs.map((x) => x.thrown ?? x.error?.message).join(" | "));
   }
 }
 writeFileSync(`${W}/result-messages-v1_0.json`, JSON.stringify(out, null, 1));
