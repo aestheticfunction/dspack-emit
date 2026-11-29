@@ -1,0 +1,76 @@
+{
+  "name": "Account settings card",
+  "description": "The same account settings surface as settings-card.surface.json, in the A2UI 1.0 message format: version \"1.0\", data bindings as {\"@path\": \u2026}, and no createSurface theme (removed in 1.0; the design tokens are in the 1.0 catalog's metadata.extensions.dspack_tokens). Hand-authored, like its 0.9.1 counterpart: dspack-emit emits 1.0 catalogs, not yet 1.0 messages (P1b). It is the CLI's default sample for --a2ui-version 1.0 (gate A3).",
+  "messages": [
+    {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "settings-card",
+        "catalogId": "https://rdombrowski.dev/catalogs/shadcn-ui/v1_0/catalog.json"
+      }
+    },
+    {
+      "version": "1.0",
+      "updateComponents": {
+        "surfaceId": "settings-card",
+        "components": [
+          {
+            "id": "root",
+            "component": "Card",
+            "child": "form_col"
+          },
+          {
+            "id": "form_col",
+            "component": "Column",
+            "children": [
+              "title",
+              "subtitle",
+              "email_field",
+              "save_btn"
+            ],
+            "justify": "start",
+            "align": "stretch"
+          },
+          {
+            "id": "title",
+            "component": "Text",
+            "text": "Account settings",
+            "variant": "h3"
+          },
+          {
+            "id": "subtitle",
+            "component": "Text",
+            "text": "Update the email associated with your account.",
+            "variant": "caption"
+          },
+          {
+            "id": "email_field",
+            "component": "TextField",
+            "label": "Email address",
+            "value": {
+              "@path": "/email"
+            },
+            "variant": "shortText"
+          },
+          {
+            "id": "save_btn",
+            "component": "Button",
+            "child": "save_label",
+            "variant": "primary",
+            "action": {
+              "event": {
+                "name": "save_settings",
+                "context": {}
+              }
+            }
+          },
+          {
+            "id": "save_label",
+            "component": "Text",
+            "text": "Save changes"
+          }
+        ]
+      }
+    }
+  ]
+}

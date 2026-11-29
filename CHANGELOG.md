@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.8.0 — 2026-11-29
+
+**Scope of this release: A2UI 1.0 *catalog* conformance only.** It does not emit A2UI 1.0 messages:
+`emitSurface` still produces 0.9.1 messages (`version: "v0.9"`). It does not render 1.0 either. This release is not
+complete A2UI 1.0 support. 1.0 message emission is planned for 0.9.0; dual-version rendering belongs to the consumers.
+
+### A2UI 1.0 catalog conformance (P1a)
+
+The `"1.0"` catalog now conforms to the final A2UI 1.0 catalog rules at the pinned upstream commit
+(`fixtures/a2ui/PIN.md`), and gate A2 validates it against the official `catalog_definition.json`. The **0.9.1 catalog
+is byte-identical** (its byte-neutral pins are unchanged), and so is every emitted surface. Details, upstream references
+and independent validator results: [docs/A2UI-1.0-CATALOG.md](docs/A2UI-1.0-CATALOG.md).
+
+- `protocolVersion: "1.0"`; flat components (no `ComponentCommon` wrap); standard types referenced as
+  `common_types.json#/$defs/<Type>`; `$defs.anyFunction` always present (`{"not": {}}` with no functions); 1.0
+  function shape (`@call`, `returnType`); no `$defs.surfaceProperties` or `$defs.theme`, with design tokens in
+  `metadata.extensions.dspack_tokens`.
+- ARIA-named properties (`aria-label`, `aria-description`, `aria-live`, `aria-hidden`) are carried by the envelope's
+  `@accessibility`; each component records the mapping and the property's own schema in
+  `metadata.extensions.dspack_accessibility`. What 1.0 cannot represent is refused with the reason.
+- Gate A3 for 1.0 validates instances as the envelope composes them, so 1.0 instances must be in 1.0 message form
+  (`{"@path"}` bindings, `@accessibility`). The CLI's default sample for 1.0 is `surface/settings-card.v1_0.surface.json`.
+- New export: `catalogCompanionSchemas(catalog)`, the schemas to register beside a catalog before compiling it with
+  your own validator (none for 0.9.1; the pinned `common_types.json` for 1.0).
+- Vendored 1.0 fixtures re-pinned (`common_types`, the basic v1 catalog) and `catalog_definition.json` added.
+
+**Breaking for 1.0 consumers only.** The 1.0 catalog's shape changed, and it is no longer self-contained. Its byte-neutral
+pins moved (shadcn/ui `4512c002e8e5d25b`, Astryx scaffold `0e38fc1fed8f31ed`). A consumer that validates 0.9-form
+messages against the 1.0 catalog must stop doing so until 1.0 message emission (P1b).
+
 ## 0.7.0 — 2026-08-10
 
 Two ratified behavior changes. The emitted catalog artifact is untouched

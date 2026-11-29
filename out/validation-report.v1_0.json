@@ -1,23 +1,23 @@
 {
   "a2uiVersion": "1.0",
-  "generatedAt": "2026-07-02T16:10:54.921Z",
+  "generatedAt": "2026-11-29T20:18:00.043Z",
   "validation": {
     "pass": true,
     "gates": [
       {
         "name": "schema-compile + no-external-ref",
         "pass": true,
-        "detail": "Catalog compiles as a draft-2020-12 JSON Schema with only internal $refs."
+        "detail": "Catalog compiles as a draft-2020-12 JSON Schema; every $ref is internal or a listed common_types.json type, and resolves."
       },
       {
         "name": "catalog-shape",
         "pass": true,
-        "detail": "Catalog satisfies the A2UI v1.0 catalog-shape meta-schema."
+        "detail": "Catalog satisfies the official A2UI v1.0 catalog definition and dspack's v1.0 invariants."
       },
       {
         "name": "instance",
         "pass": true,
-        "detail": "All 7 surface component instance(s) validate against #/$defs/anyComponent."
+        "detail": "All 7 surface component instance(s) validate as the 1.0 envelope composes them: common_types.json ComponentCommon with the catalog component, closed."
       }
     ]
   },
@@ -111,7 +111,7 @@
         "source": "components.card",
         "target": "components.Card.properties.child",
         "class": "synthesis-defaults",
-        "note": "A2UI Card takes exactly one child by ID; dspack Card composes via sub-components (CardHeader/CardContent/CardFooter), which collapse to a single child slot."
+        "note": "A2UI Card takes exactly one child by ID; dspack Card composes via sub-components (CardHeader/CardContent/CardFooter), which flatten (subFlatten strategy: grouping subs splice their children inline; title/description synthesize Text) and collapse to a single, possibly Column-wrapped, child slot."
       },
       {
         "source": "components.card.props.className",
@@ -451,15 +451,15 @@
       },
       {
         "source": "tokens.color.primary",
-        "target": "theme.primaryColor / surfaceProperties.x-dspack-tokens",
+        "target": "metadata.extensions.dspack_tokens",
         "class": "synthesis-defaults",
-        "note": "dspack 'hsl(222.2, 47.4%, 11.2%)' converted to '#0f172a' to satisfy theme.primaryColor's #rrggbb pattern."
+        "note": "dspack 'hsl(222.2, 47.4%, 11.2%)' converted to '#0f172a' to satisfy the token extension's primaryColor."
       },
       {
         "source": "tokens.*",
-        "target": "theme/surfaceProperties.x-dspack-tokens",
+        "target": "metadata.extensions.dspack_tokens",
         "class": "synthesis-defaults",
-        "note": "Full token palette carried as a documented extension (additionalProperties allows it)."
+        "note": "Full token palette carried as a documented extension (a catalog-level metadata extension)."
       },
       {
         "source": "tokens.*.{tier,aliasOf}",
@@ -617,6 +617,106 @@
         "id": "table",
         "disposition": "mapped",
         "detail": "-> Table"
+      },
+      {
+        "id": "alert-dialog.alert-dialog-trigger",
+        "disposition": "mapped",
+        "detail": "consumed into prop:triggerLabel"
+      },
+      {
+        "id": "alert-dialog.alert-dialog-content",
+        "disposition": "mapped",
+        "detail": "transparent grouping, traversed by the subtree consumer"
+      },
+      {
+        "id": "alert-dialog.alert-dialog-header",
+        "disposition": "mapped",
+        "detail": "transparent grouping, traversed by the subtree consumer"
+      },
+      {
+        "id": "alert-dialog.alert-dialog-title",
+        "disposition": "mapped",
+        "detail": "consumed into prop:title"
+      },
+      {
+        "id": "alert-dialog.alert-dialog-description",
+        "disposition": "mapped",
+        "detail": "consumed into prop:description"
+      },
+      {
+        "id": "alert-dialog.alert-dialog-footer",
+        "disposition": "mapped",
+        "detail": "transparent grouping, traversed by the subtree consumer"
+      },
+      {
+        "id": "alert-dialog.alert-dialog-action",
+        "disposition": "mapped",
+        "detail": "consumed into prop:confirmLabel"
+      },
+      {
+        "id": "alert-dialog.alert-dialog-cancel",
+        "disposition": "mapped",
+        "detail": "consumed into prop:cancelLabel"
+      },
+      {
+        "id": "card.card-header",
+        "disposition": "mapped",
+        "detail": "transparent grouping"
+      },
+      {
+        "id": "card.card-title",
+        "disposition": "mapped",
+        "detail": "re-identified as text (h3)"
+      },
+      {
+        "id": "card.card-description",
+        "disposition": "mapped",
+        "detail": "re-identified as text (caption)"
+      },
+      {
+        "id": "card.card-content",
+        "disposition": "mapped",
+        "detail": "transparent grouping"
+      },
+      {
+        "id": "card.card-footer",
+        "disposition": "mapped",
+        "detail": "transparent grouping"
+      },
+      {
+        "id": "table.table-header",
+        "disposition": "mapped",
+        "detail": "collected into prop:columns"
+      },
+      {
+        "id": "table.table-body",
+        "disposition": "mapped",
+        "detail": "collected into prop:rows"
+      },
+      {
+        "id": "table.table-footer",
+        "disposition": "mapped",
+        "detail": "dropped: summary rows have no slot in the synthesized caption/columns/rows shape"
+      },
+      {
+        "id": "table.table-row",
+        "disposition": "mapped",
+        "detail": "collected into inline"
+      },
+      {
+        "id": "table.table-head",
+        "disposition": "mapped",
+        "detail": "collected as a scalar item"
+      },
+      {
+        "id": "table.table-cell",
+        "disposition": "mapped",
+        "detail": "collected as a scalar item"
+      },
+      {
+        "id": "table.table-caption",
+        "disposition": "mapped",
+        "detail": "consumed into prop:caption"
       }
     ]
   }

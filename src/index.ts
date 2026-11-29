@@ -12,7 +12,7 @@ export { ProfileContractError, type ProfileContractIssue } from "./transform/val
 export { ProfileParseError, type ParseIssue, type SurfaceV2 } from "./transform/parse-v2.js";
 export type { SurfaceFidelityEntry } from "./types.js";
 export { scaffoldProfile, type ScaffoldOptions, type ScaffoldResult, type ScaffoldNote } from "./transform/scaffold.js";
-export { validateCatalog, extractInstances, type ValidationReport, type GateResult } from "./validate/ajv.js";
+export { validateCatalog, extractInstances, catalogCompanionSchemas, type ValidationReport, type GateResult } from "./validate/ajv.js";
 export {
   emitSurface,
   slug,

@@ -70,10 +70,25 @@ describe("profile mapping", () => {
   });
 });
 
+/**
+ * The same hand-authored surface with its bindings in the A2UI 1.0 spelling (`{"@path": …}`; a plain `{path}` is a
+ * literal object in 1.0). Only the instances' data bindings differ between the versions in this surface. Emitting 1.0
+ * messages is P1b; this fixture only lets the 1.0 catalog be checked against genuine 1.0 instances.
+ */
+function asV1_0Instances(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(asV1_0Instances);
+  if (node && typeof node === "object") {
+    const o = node as Record<string, unknown>;
+    if (Object.keys(o).length === 1 && typeof o.path === "string") return { "@path": o.path };
+    return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, asV1_0Instances(v)]));
+  }
+  return node;
+}
+
 describe("validation gates", () => {
   it("passes all three gates for both emitted versions", () => {
     for (const v of ["0.9.1", "1.0"] as const) {
-      const { validation } = transform(doc, v, surface);
+      const { validation } = transform(doc, v, v === "1.0" ? asV1_0Instances(surface) : surface);
       expect(validation.pass, `v${v} should pass`).toBe(true);
       expect(validation.gates.map((g) => g.name)).toEqual([
         "schema-compile + no-external-ref",
@@ -81,6 +96,23 @@ describe("validation gates", () => {
         "instance",
       ]);
     }
+  });
+
+  it("catalog conformance is not message conformance: a 0.9-spelled binding is not a valid 1.0 instance", () => {
+    const { validation } = transform(doc, "1.0", surface);
+    const instance = validation.gates.find((g) => g.name === "instance")!;
+    expect(validation.gates.find((g) => g.name === "catalog-shape")!.pass).toBe(true);
+    expect(instance.pass).toBe(false);
+    expect(instance.errors?.join("\n")).toMatch(/required property '@path'/);
+  });
+
+  it("the 1.0 instance gate closes the component the way the envelope does: an unknown property is refused", () => {
+    const v1 = asV1_0Instances(surface) as { messages: Array<{ updateComponents?: { components: Array<Record<string, unknown>> } }> };
+    const update = v1.messages.find((m) => m.updateComponents)!;
+    update.updateComponents!.components[0]!.notAProperty = true;
+    const instance = transform(doc, "1.0", v1).validation.gates.find((g) => g.name === "instance")!;
+    expect(instance.pass).toBe(false);
+    expect(instance.errors?.join("\n")).toMatch(/unevaluated properties \('notAProperty'\)|notAProperty/);
   });
 
   it("the instance gate is not vacuous: rejects an invalid Button instance", () => {

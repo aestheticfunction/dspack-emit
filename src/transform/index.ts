@@ -6,6 +6,7 @@ import { shadcnProfile, type Profile } from "./profiles.js";
 import { mapDspack, type MappingResult } from "./mapping.js";
 import { validateProfileAgainstContract } from "./validate-v2.js";
 import { emitCatalog } from "./emit.js";
+import { fidelityV1_0 } from "./emit-v1_0.js";
 import { buildReport, type ReportBundle } from "./report.js";
 import { validateCatalog, type ValidationReport } from "../validate/ajv.js";
 
@@ -35,7 +36,8 @@ export function transform(
   const mapping = mapDspack(doc, profile);
   const catalog = emitCatalog(mapping, version, profile);
   const validation = validateCatalog(catalog, version, surface);
-  const report = buildReport(version, mapping, validation);
+  // The 1.0 report says where tokens and ARIA properties go in a 1.0 catalog; the 0.9.1 report is unchanged.
+  const report = buildReport(version, version === "1.0" ? { ...mapping, fidelity: fidelityV1_0(mapping) } : mapping, validation);
 
   return { catalog, mapping, validation, report };
 }

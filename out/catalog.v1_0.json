@@ -1,19 +1,67 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://rdombrowski.dev/catalogs/shadcn-ui/v1_0/catalog.json",
+  "protocolVersion": "1.0",
   "title": "shadcn/ui — A2UI catalog (compiled from dspack)",
   "description": "A2UI catalog compiled from the shadcn/ui dspack v0.4 contract. Component shapes, variant enums, and the primary design token are projected onto the A2UI basic component vocabulary. See MAPPING.md for per-field fidelity.",
-  "instructions": "For layout, use the Column component to organize other components.",
   "catalogId": "https://rdombrowski.dev/catalogs/shadcn-ui/v1_0/catalog.json",
+  "instructions": "For layout, use the Column component to organize other components.",
+  "metadata": {
+    "extensions": {
+      "dspack_tokens": {
+        "primaryColor": {
+          "value": "#0f172a",
+          "source": "tokens.color.primary"
+        },
+        "palette": {
+          "color-primitives": {
+            "white": "#ffffff",
+            "slate-950": "#020817",
+            "slate-900": "#0f172a",
+            "slate-50": "#f8fafc",
+            "slate-100": "#f1f5f9",
+            "slate-400": "#64748b",
+            "slate-200": "#e2e8f0",
+            "red-500": "#ef4444",
+            "blue-500": "#3b82f6"
+          },
+          "color": {
+            "background": "#ffffff",
+            "foreground": "#020817",
+            "primary": "#0f172a",
+            "primary-foreground": "#f8fafc",
+            "secondary": "#f1f5f9",
+            "secondary-foreground": "#0f172a",
+            "muted": "#f1f5f9",
+            "muted-foreground": "#64748b",
+            "accent": "#f1f5f9",
+            "destructive": "#ef4444",
+            "destructive-foreground": "#f8fafc",
+            "border": "#e2e8f0",
+            "ring": "#020817"
+          },
+          "spacing": {
+            "sp-1": "0.25rem",
+            "sp-2": "0.5rem",
+            "sp-4": "1rem",
+            "sp-6": "1.5rem",
+            "sp-8": "2rem"
+          },
+          "border-radius": {
+            "radius": "0.5rem",
+            "radius-sm": "calc(0.5rem - 4px)",
+            "radius-lg": "calc(0.5rem + 4px)"
+          }
+        }
+      }
+    }
+  },
   "components": {
     "Button": {
       "type": "object",
       "allOf": [
         {
-          "$ref": "#/$defs/ComponentCommon"
-        },
-        {
-          "$ref": "#/$defs/Checkable"
+          "$ref": "common_types.json#/$defs/Checkable"
         },
         {
           "type": "object",
@@ -22,11 +70,11 @@
               "const": "Button"
             },
             "child": {
-              "$ref": "#/$defs/ComponentId",
+              "$ref": "common_types.json#/$defs/ComponentId",
               "description": "The ID of the child component to render inside the button (e.g. a Text). Referenced by ID; not defined inline."
             },
             "action": {
-              "$ref": "#/$defs/Action",
+              "$ref": "common_types.json#/$defs/Action",
               "description": "The interaction dispatched when the button is activated."
             },
             "variant": {
@@ -76,52 +124,39 @@
             ]
           }
         }
-      ],
-      "unevaluatedProperties": false
+      ]
     },
     "Card": {
       "type": "object",
-      "allOf": [
-        {
-          "$ref": "#/$defs/ComponentCommon"
+      "properties": {
+        "component": {
+          "const": "Card"
         },
-        {
-          "type": "object",
-          "properties": {
-            "component": {
-              "const": "Card"
-            },
-            "child": {
-              "$ref": "#/$defs/ComponentId",
-              "description": "The ID of the single child component. Wrap multiple elements in a Column and pass its ID."
-            }
-          },
-          "required": [
-            "component",
-            "child"
-          ],
-          "description": "A container for grouping related content and actions. Provides visual separation through a bordered surface.",
-          "x-dspack": {
-            "sourceId": "card",
-            "status": "stable",
-            "tags": [
-              "layout",
-              "container",
-              "surface"
-            ]
-          }
+        "child": {
+          "$ref": "common_types.json#/$defs/ComponentId",
+          "description": "The ID of the single child component. Wrap multiple elements in a Column and pass its ID."
         }
+      },
+      "required": [
+        "component",
+        "child"
       ],
-      "unevaluatedProperties": false
+      "description": "A container for grouping related content and actions. Provides visual separation through a bordered surface.",
+      "x-dspack": {
+        "sourceId": "card",
+        "status": "stable",
+        "tags": [
+          "layout",
+          "container",
+          "surface"
+        ]
+      }
     },
     "TextField": {
       "type": "object",
       "allOf": [
         {
-          "$ref": "#/$defs/ComponentCommon"
-        },
-        {
-          "$ref": "#/$defs/Checkable"
+          "$ref": "common_types.json#/$defs/Checkable"
         },
         {
           "type": "object",
@@ -130,11 +165,11 @@
               "const": "TextField"
             },
             "label": {
-              "$ref": "#/$defs/DynamicString",
+              "$ref": "common_types.json#/$defs/DynamicString",
               "description": "The text label for the input field."
             },
             "value": {
-              "$ref": "#/$defs/DynamicString",
+              "$ref": "common_types.json#/$defs/DynamicString",
               "description": "The bound value of the text field."
             },
             "variant": {
@@ -175,521 +210,221 @@
             ]
           }
         }
-      ],
-      "unevaluatedProperties": false
+      ]
     },
     "Badge": {
       "type": "object",
-      "allOf": [
-        {
-          "$ref": "#/$defs/ComponentCommon"
+      "properties": {
+        "component": {
+          "const": "Badge"
         },
-        {
-          "type": "object",
-          "properties": {
-            "component": {
-              "const": "Badge"
-            },
-            "label": {
-              "$ref": "#/$defs/DynamicString",
-              "description": "The badge text."
-            },
-            "variant": {
-              "type": "string",
-              "description": "Badge visual treatment (carried verbatim from shadcn; the React visual honors all four).",
-              "enum": [
-                "default",
-                "secondary",
-                "outline",
-                "destructive"
-              ],
-              "default": "default",
-              "x-dspack-source": {
-                "sourceProp": "variant",
-                "sourceType": "enum",
-                "sourceEnum": [
-                  "default",
-                  "secondary",
-                  "outline",
-                  "destructive"
-                ]
-              }
-            }
-          },
-          "required": [
-            "component",
-            "label"
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "The badge text."
+        },
+        "variant": {
+          "type": "string",
+          "description": "Badge visual treatment (carried verbatim from shadcn; the React visual honors all four).",
+          "enum": [
+            "default",
+            "secondary",
+            "outline",
+            "destructive"
           ],
-          "description": "A small label for categorization, status indication, or metadata. Renders as an inline element.",
-          "x-dspack": {
-            "sourceId": "badge",
-            "status": "experimental",
-            "tags": [
-              "display",
-              "status",
-              "label"
+          "default": "default",
+          "x-dspack-source": {
+            "sourceProp": "variant",
+            "sourceType": "enum",
+            "sourceEnum": [
+              "default",
+              "secondary",
+              "outline",
+              "destructive"
             ]
           }
         }
+      },
+      "required": [
+        "component",
+        "label"
       ],
-      "unevaluatedProperties": false
+      "description": "A small label for categorization, status indication, or metadata. Renders as an inline element.",
+      "x-dspack": {
+        "sourceId": "badge",
+        "status": "experimental",
+        "tags": [
+          "display",
+          "status",
+          "label"
+        ]
+      }
     },
     "Table": {
       "type": "object",
-      "allOf": [
-        {
-          "$ref": "#/$defs/ComponentCommon"
+      "properties": {
+        "component": {
+          "const": "Table"
         },
-        {
-          "type": "object",
-          "properties": {
-            "component": {
-              "const": "Table"
-            },
-            "caption": {
-              "$ref": "#/$defs/DynamicString",
-              "description": "Accessible caption naming the table."
-            },
-            "columns": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "Header labels for the data columns (a trailing status column is rendered separately)."
-            },
-            "rows": {
-              "type": "array",
-              "items": {
-                "type": "object"
-              },
-              "description": "Row records, each { cells: string[], status?: { label, variant } }."
-            }
+        "caption": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Accessible caption naming the table."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
           },
-          "required": [
-            "component",
-            "columns",
-            "rows"
-          ],
-          "description": "A set of primitives for presenting tabular data with a meaningful row-and-column relationship. These are thin, presentational wrappers over the native table elements — Table renders a <table> inside a horizontally scrollable container, and the sub-components render thead, tbody, tfoot, tr, th, td, and caption. There is no built-in sorting, filtering, pagination, or selection; those are composed on top.",
-          "x-dspack": {
-            "sourceId": "table",
-            "status": "experimental",
-            "tags": [
-              "data",
-              "table",
-              "tabular",
-              "display"
-            ]
-          }
+          "description": "Header labels for the data columns (a trailing status column is rendered separately)."
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Row records, each { cells: string[] }."
         }
+      },
+      "required": [
+        "component",
+        "columns",
+        "rows"
       ],
-      "unevaluatedProperties": false
+      "description": "A set of primitives for presenting tabular data with a meaningful row-and-column relationship. These are thin, presentational wrappers over the native table elements — Table renders a <table> inside a horizontally scrollable container, and the sub-components render thead, tbody, tfoot, tr, th, td, and caption. There is no built-in sorting, filtering, pagination, or selection; those are composed on top.",
+      "x-dspack": {
+        "sourceId": "table",
+        "status": "experimental",
+        "tags": [
+          "data",
+          "table",
+          "tabular",
+          "display"
+        ]
+      }
     },
     "AlertDialog": {
       "type": "object",
-      "allOf": [
-        {
-          "$ref": "#/$defs/ComponentCommon"
+      "properties": {
+        "component": {
+          "const": "AlertDialog"
         },
-        {
-          "type": "object",
-          "properties": {
-            "component": {
-              "const": "AlertDialog"
-            },
-            "triggerLabel": {
-              "$ref": "#/$defs/DynamicString",
-              "description": "Label of the button that opens the confirmation."
-            },
-            "title": {
-              "$ref": "#/$defs/DynamicString",
-              "description": "Confirmation title."
-            },
-            "description": {
-              "$ref": "#/$defs/DynamicString",
-              "description": "Consequence description shown in the confirmation."
-            },
-            "confirmLabel": {
-              "$ref": "#/$defs/DynamicString",
-              "description": "Label of the destructive confirm action."
-            },
-            "cancelLabel": {
-              "$ref": "#/$defs/DynamicString",
-              "description": "Label of the cancel action."
-            },
-            "action": {
-              "$ref": "#/$defs/Action",
-              "description": "Event dispatched when the user confirms the destructive action."
-            }
-          },
-          "required": [
-            "component",
-            "triggerLabel",
-            "title",
-            "action"
-          ],
-          "description": "A modal dialog that interrupts the user with important content and expects a response. Built on Radix UI AlertDialog. Renders with a required action and a cancel option. The user cannot dismiss it by clicking the overlay or pressing Escape — they must choose an explicit action.",
-          "x-dspack": {
-            "sourceId": "alert-dialog",
-            "status": "stable",
-            "tags": [
-              "modal",
-              "confirmation",
-              "destructive",
-              "accessibility"
-            ]
-          }
+        "triggerLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Label of the button that opens the confirmation."
+        },
+        "title": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Confirmation title."
+        },
+        "description": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Consequence description shown in the confirmation."
+        },
+        "confirmLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Label of the destructive confirm action."
+        },
+        "cancelLabel": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Label of the cancel action."
+        },
+        "action": {
+          "$ref": "common_types.json#/$defs/Action",
+          "description": "Event dispatched when the user confirms the destructive action."
         }
+      },
+      "required": [
+        "component",
+        "triggerLabel",
+        "title",
+        "action"
       ],
-      "unevaluatedProperties": false
+      "description": "A modal dialog that interrupts the user with important content and expects a response. Built on Radix UI AlertDialog. Renders with a required action and a cancel option. The user cannot dismiss it by clicking the overlay or pressing Escape — they must choose an explicit action.",
+      "x-dspack": {
+        "sourceId": "alert-dialog",
+        "status": "stable",
+        "tags": [
+          "modal",
+          "confirmation",
+          "destructive",
+          "accessibility"
+        ]
+      }
     },
     "Text": {
       "type": "object",
-      "allOf": [
-        {
-          "$ref": "#/$defs/ComponentCommon"
+      "properties": {
+        "component": {
+          "const": "Text"
         },
-        {
-          "type": "object",
-          "properties": {
-            "component": {
-              "const": "Text"
-            },
-            "text": {
-              "$ref": "#/$defs/DynamicString",
-              "description": "The text content to display."
-            },
-            "variant": {
-              "type": "string",
-              "description": "A hint for the base text style.",
-              "enum": [
-                "h1",
-                "h2",
-                "h3",
-                "h4",
-                "h5",
-                "caption",
-                "body"
-              ],
-              "default": "body"
-            }
-          },
-          "required": [
-            "component",
-            "text"
+        "text": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "The text content to display."
+        },
+        "variant": {
+          "type": "string",
+          "description": "A hint for the base text style.",
+          "enum": [
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "caption",
+            "body"
           ],
-          "description": "Displays text content. Synthesized A2UI content primitive (not in dspack)."
+          "default": "body"
         }
+      },
+      "required": [
+        "component",
+        "text"
       ],
-      "unevaluatedProperties": false
+      "description": "Displays text content. Synthesized A2UI content primitive (not in dspack)."
     },
     "Column": {
       "type": "object",
-      "allOf": [
-        {
-          "$ref": "#/$defs/ComponentCommon"
+      "properties": {
+        "component": {
+          "const": "Column"
         },
-        {
-          "type": "object",
-          "properties": {
-            "component": {
-              "const": "Column"
-            },
-            "children": {
-              "$ref": "#/$defs/ChildList",
-              "description": "Child component IDs (or a template)."
-            },
-            "justify": {
-              "type": "string",
-              "description": "Arrangement of children along the vertical main axis.",
-              "enum": [
-                "start",
-                "center",
-                "end",
-                "spaceBetween",
-                "spaceAround",
-                "spaceEvenly",
-                "stretch"
-              ],
-              "default": "start"
-            },
-            "align": {
-              "type": "string",
-              "description": "Alignment of children along the horizontal cross axis.",
-              "enum": [
-                "center",
-                "end",
-                "start",
-                "stretch"
-              ],
-              "default": "stretch"
-            }
-          },
-          "required": [
-            "component",
-            "children"
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList",
+          "description": "Child component IDs (or a template)."
+        },
+        "justify": {
+          "type": "string",
+          "description": "Arrangement of children along the vertical main axis.",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "spaceBetween",
+            "spaceAround",
+            "spaceEvenly",
+            "stretch"
           ],
-          "description": "Arranges children vertically. Synthesized A2UI structural primitive (dspack has no layout component; its `layout` block is descriptive only)."
+          "default": "start"
+        },
+        "align": {
+          "type": "string",
+          "description": "Alignment of children along the horizontal cross axis.",
+          "enum": [
+            "center",
+            "end",
+            "start",
+            "stretch"
+          ],
+          "default": "stretch"
         }
+      },
+      "required": [
+        "component",
+        "children"
       ],
-      "unevaluatedProperties": false
+      "description": "Arranges children vertically. Synthesized A2UI structural primitive (dspack has no layout component; its `layout` block is descriptive only)."
     }
   },
   "$defs": {
-    "ComponentId": {
-      "type": "string",
-      "description": "The unique identifier for a component, used for both definitions and references within the same surface."
-    },
-    "AccessibilityAttributes": {
-      "type": "object",
-      "description": "Attributes to enhance accessibility when using assistive technologies like screen readers.",
-      "properties": {
-        "label": {
-          "$ref": "#/$defs/DynamicString"
-        },
-        "description": {
-          "$ref": "#/$defs/DynamicString"
-        }
-      }
-    },
-    "ComponentCommon": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/ComponentId"
-        },
-        "accessibility": {
-          "$ref": "#/$defs/AccessibilityAttributes"
-        }
-      },
-      "required": [
-        "id"
-      ]
-    },
-    "DataBinding": {
-      "type": "object",
-      "properties": {
-        "path": {
-          "type": "string",
-          "description": "A JSON Pointer path to a value in the data model."
-        }
-      },
-      "required": [
-        "path"
-      ],
-      "additionalProperties": false
-    },
-    "FunctionCall": {
-      "type": "object",
-      "description": "Invokes a named function on the client.",
-      "properties": {
-        "call": {
-          "type": "string",
-          "description": "The name of the function to call."
-        },
-        "args": {
-          "type": "object",
-          "description": "Arguments passed to the function.",
-          "additionalProperties": true
-        },
-        "returnType": {
-          "type": "string",
-          "description": "The expected return type of the function call.",
-          "enum": [
-            "string",
-            "number",
-            "boolean",
-            "array",
-            "object",
-            "any",
-            "void"
-          ],
-          "default": "boolean"
-        }
-      },
-      "required": [
-        "call"
-      ]
-    },
-    "DynamicValue": {
-      "description": "A value that can be a literal, a path, or a function call returning any type.",
-      "oneOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "number"
-        },
-        {
-          "type": "boolean"
-        },
-        {
-          "type": "array"
-        },
-        {
-          "$ref": "#/$defs/DataBinding"
-        },
-        {
-          "$ref": "#/$defs/FunctionCall"
-        }
-      ]
-    },
-    "DynamicString": {
-      "description": "Represents a string",
-      "oneOf": [
-        {
-          "type": "string"
-        },
-        {
-          "$ref": "#/$defs/DataBinding"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/$defs/FunctionCall"
-            },
-            {
-              "properties": {
-                "returnType": {
-                  "const": "string"
-                }
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "DynamicBoolean": {
-      "description": "Represents a boolean",
-      "oneOf": [
-        {
-          "type": "boolean"
-        },
-        {
-          "$ref": "#/$defs/DataBinding"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/$defs/FunctionCall"
-            },
-            {
-              "properties": {
-                "returnType": {
-                  "const": "boolean"
-                }
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "ChildList": {
-      "oneOf": [
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ComponentId"
-          },
-          "description": "A static list of child component IDs."
-        },
-        {
-          "type": "object",
-          "description": "A template for generating a dynamic list of children from a data model list.",
-          "properties": {
-            "componentId": {
-              "$ref": "#/$defs/ComponentId"
-            },
-            "path": {
-              "type": "string",
-              "description": "The path to the list of component property objects in the data model."
-            }
-          },
-          "required": [
-            "componentId",
-            "path"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    },
-    "CheckRule": {
-      "type": "object",
-      "description": "A single validation rule applied to an input component.",
-      "properties": {
-        "condition": {
-          "$ref": "#/$defs/DynamicBoolean"
-        },
-        "message": {
-          "type": "string",
-          "description": "The error message to display if the check fails."
-        }
-      },
-      "required": [
-        "condition",
-        "message"
-      ],
-      "additionalProperties": false
-    },
-    "Checkable": {
-      "type": "object",
-      "description": "Properties for components that support client-side checks.",
-      "properties": {
-        "checks": {
-          "type": "array",
-          "description": "A list of checks to perform.",
-          "items": {
-            "$ref": "#/$defs/CheckRule"
-          }
-        }
-      }
-    },
-    "Action": {
-      "description": "Defines an interaction handler that can either trigger a server-side event or execute a local client-side function.",
-      "oneOf": [
-        {
-          "type": "object",
-          "description": "Triggers a server-side event.",
-          "properties": {
-            "event": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "context": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "$ref": "#/$defs/DynamicValue"
-                  }
-                }
-              },
-              "required": [
-                "name"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "event"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "description": "Executes a local client-side function.",
-          "properties": {
-            "functionCall": {
-              "$ref": "#/$defs/FunctionCall"
-            }
-          },
-          "required": [
-            "functionCall"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    },
     "anyComponent": {
       "oneOf": [
         {
@@ -721,64 +456,8 @@
         "propertyName": "component"
       }
     },
-    "surfaceProperties": {
-      "type": "object",
-      "properties": {
-        "iconUrl": {
-          "type": "string",
-          "format": "uri",
-          "description": "A URL for an image that identifies the agent or tool associated with the surface."
-        },
-        "agentDisplayName": {
-          "type": "string",
-          "description": "Text displayed next to the surface to identify the agent or tool that created it."
-        }
-      },
-      "additionalProperties": true,
-      "x-dspack-tokens": {
-        "color-primitives": {
-          "white": "#ffffff",
-          "slate-950": "#020817",
-          "slate-900": "#0f172a",
-          "slate-50": "#f8fafc",
-          "slate-100": "#f1f5f9",
-          "slate-400": "#64748b",
-          "slate-200": "#e2e8f0",
-          "red-500": "#ef4444",
-          "blue-500": "#3b82f6"
-        },
-        "color": {
-          "background": "#ffffff",
-          "foreground": "#020817",
-          "primary": "#0f172a",
-          "primary-foreground": "#f8fafc",
-          "secondary": "#f1f5f9",
-          "secondary-foreground": "#0f172a",
-          "muted": "#f1f5f9",
-          "muted-foreground": "#64748b",
-          "accent": "#f1f5f9",
-          "destructive": "#ef4444",
-          "destructive-foreground": "#f8fafc",
-          "border": "#e2e8f0",
-          "ring": "#020817"
-        },
-        "spacing": {
-          "sp-1": "0.25rem",
-          "sp-2": "0.5rem",
-          "sp-4": "1rem",
-          "sp-6": "1.5rem",
-          "sp-8": "2rem"
-        },
-        "border-radius": {
-          "radius": "0.5rem",
-          "radius-sm": "calc(0.5rem - 4px)",
-          "radius-lg": "calc(0.5rem + 4px)"
-        }
-      },
-      "x-dspack-primaryColor": {
-        "value": "#0f172a",
-        "source": "tokens.color.primary"
-      }
+    "anyFunction": {
+      "not": {}
     }
   }
 }
