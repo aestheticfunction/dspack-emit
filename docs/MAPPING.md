@@ -83,8 +83,8 @@ visuals in `demo/src/ingest/components/`. Their dspack composition is a document
 | dspack | A2UI | Class | Notes |
 | --- | --- | --- | --- |
 | `color.primary` `hsl(222.2,47.4%,11.2%)` | `theme.primaryColor` `#0f172a` (v0.9.1) | requires synthesis | HSL→hex conversion to satisfy `^#[0-9a-fA-F]{6}$`. |
-| `color.primary` | `surfaceProperties.x-dspack-primaryColor` (v1.0) | requires synthesis | v1.0 basic `surfaceProperties` has no `primaryColor` field; carried as extension. |
-| full token palette (`color.*`, `border-radius.*`, …) | `theme`/`surfaceProperties` `x-dspack-tokens` | requires synthesis | resolved values carried as a documented extension (`additionalProperties: true`). |
+| `color.primary` | `metadata.extensions.dspack_tokens.primaryColor` (v1.0) | requires synthesis | 1.0 has no surface theme in the catalog; carried as catalog metadata, with its source. |
+| full token palette (`color.*`, `border-radius.*`, …) | `theme.x-dspack-tokens` (v0.9.1), `metadata.extensions.dspack_tokens.palette` (v1.0) | requires synthesis | resolved values carried as a documented extension. |
 | token `description`, `type` | — | cannot be represented | only the resolved value survives. |
 
 The rendered demo drives the A2UI `--a2ui-*` CSS variables from this palette, so the
@@ -101,14 +101,15 @@ primary button is `#0f172a`; the card border is the `border` token `#e2e8f0`).
 
 ## Version delta (v0.9.1 ↔ v1.0)
 
-Confirmed against the checked-in fixtures (`fixtures/a2ui/basic-catalog.*.json`):
+The two catalogs share the mapping result: the same components, properties and
+descriptions. They differ in form, as each version's specification requires:
 
-- **v0.9.1**: `$defs.theme` (with `primaryColor`, `#rrggbb`).
-- **v1.0**: `$defs.surfaceProperties` (no `primaryColor` field) **+** top-level
-  `instructions`; the separate `CatalogComponentCommon` `$def` is gone (folded away).
-- Both: identical `components`, inlined `$defs`, and `anyComponent`.
+- **v0.9.1**: every shared definition inlined; components wrapped in `allOf` with
+  `ComponentCommon`; `$defs.theme` (with `primaryColor`, `#rrggbb`).
+- **v1.0** (pinned final specification): `protocolVersion: "1.0"`; flat components
+  (the envelope composes `ComponentCommon`); `common_types.json` references; `anyFunction`
+  (`{"not": {}}` with no functions); tokens in `metadata.extensions.dspack_tokens`;
+  ARIA-named properties carried by `@accessibility`.
 
-Because this transformer **inlines all shared defs** (no external `$ref`s), the
-structural differences beyond `theme`↔`surfaceProperties` wash out; the operative
-catalog-facing delta the emitter switches on is the theme/surfaceProperties block,
-plus `instructions` and the version segment in `$id`/`catalogId`.
+Each difference, its upstream authority and the property mapping are recorded in
+[A2UI-1.0-CATALOG.md](A2UI-1.0-CATALOG.md).

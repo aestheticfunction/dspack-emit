@@ -111,8 +111,55 @@ const okSurface = (call: object) => ({
   ],
 });
 
+/** The same instance in the A2UI 1.0 spelling: the trait is `@checks`, a call is `{"@call": …}`. */
+const okSurfaceV1_0 = (call: object) => ({
+  messages: [
+    {
+      updateComponents: {
+        surfaceId: "s",
+        components: [{ id: "root", component: "TextField", label: "Email", "@checks": [{ condition: call, message: "Required." }] }],
+      },
+    },
+  ],
+});
+
 describe("declared functions reach the catalog and constrain every call", () => {
-  for (const version of VERSIONS) {
+  it("the 1.0 catalog declares each function as a call-validation schema, and anyFunction lists them (a2ui 1.0)", () => {
+    const out = transformFromJson(doc, { profile: loadProfile(profileDoc()), a2uiVersion: "1.0" });
+    const catalog = out.catalog as unknown as {
+      functions?: Record<string, { returnType: string; properties: Record<string, { const?: string }>; required: string[] }>;
+      $defs: Record<string, { oneOf?: Array<{ $ref: string }> }>;
+    };
+    expect(Object.keys(catalog.functions ?? {})).toEqual(["checkRequired", "matchesRegexp"]);
+    expect(catalog.functions!.checkRequired.returnType).toBe("boolean");
+    expect(catalog.functions!.checkRequired.properties["@call"]).toEqual({ const: "checkRequired" });
+    expect(catalog.functions!.matchesRegexp.required).toEqual(["@call", "args"]);
+    expect(catalog.$defs.anyFunction?.oneOf).toEqual([{ $ref: "#/functions/checkRequired" }, { $ref: "#/functions/matchesRegexp" }]);
+    // 1.0 references the standard FunctionCall in common_types.json; the catalog carries no copy of it.
+    expect(Object.keys(catalog.$defs)).toEqual(["anyComponent", "anyFunction"]);
+    expect(out.validation.gates.find((g) => g.name === "schema-compile + no-external-ref")?.pass).toBe(true);
+    expect(out.validation.gates.find((g) => g.name === "catalog-shape")?.pass).toBe(true);
+  });
+
+  it("1.0: a declared call passes, an undeclared one and a missing required argument are refused", () => {
+    const gate = (call: object) =>
+      transformFromJson(doc, { profile: loadProfile(profileDoc()), a2uiVersion: "1.0", surface: okSurfaceV1_0(call) }).validation.gates.find((g) => g.name === "instance")?.pass;
+    expect(gate({ "@call": "checkRequired" })).toBe(true);
+    expect(gate({ "@call": "matchesRegexp", args: { pattern: "^.+@.+$" } })).toBe(true);
+    expect(gate({ "@call": "checkVibes" })).toBe(false);
+    expect(gate({ "@call": "matchesRegexp" })).toBe(false);
+  });
+
+  it("1.0 closes the 0.9.1 hole: with no functions declared, anyFunction admits no call at all", () => {
+    const bare = profileDoc();
+    delete bare.functions;
+    const out = transformFromJson(doc, { profile: loadProfile(bare), a2uiVersion: "1.0", surface: okSurfaceV1_0({ "@call": "checkVibes" }) });
+    expect((out.catalog as { $defs: Record<string, unknown> }).$defs.anyFunction).toEqual({ not: {} });
+    expect(out.validation.gates.find((g) => g.name === "catalog-shape")?.pass).toBe(true);
+    expect(out.validation.gates.find((g) => g.name === "instance")?.pass).toBe(false);
+  });
+
+  for (const version of ["0.9.1"] as const) {
     it(`the catalog carries the functions section and the call constraint (a2ui ${version})`, () => {
       const out = transformFromJson(doc, { profile: loadProfile(profileDoc()), a2uiVersion: version });
       const catalog = out.catalog as unknown as {

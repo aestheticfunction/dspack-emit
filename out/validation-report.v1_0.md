@@ -7,9 +7,9 @@ Primary color token: tokens.color.primary → `#0f172a`
 
 | Gate | Result | Detail |
 | --- | --- | --- |
-| schema-compile + no-external-ref | ✅ pass | Catalog compiles as a draft-2020-12 JSON Schema with only internal $refs. |
-| catalog-shape | ✅ pass | Catalog satisfies the A2UI v1.0 catalog-shape meta-schema. |
-| instance | ✅ pass | All 7 surface component instance(s) validate against #/$defs/anyComponent. |
+| schema-compile + no-external-ref | ✅ pass | Catalog compiles as a draft-2020-12 JSON Schema; every $ref is internal or a listed common_types.json type, and resolves. |
+| catalog-shape | ✅ pass | Catalog satisfies the official A2UI v1.0 catalog definition and dspack's v1.0 invariants. |
+| instance | ✅ pass | All 7 surface component instance(s) validate as the 1.0 envelope composes them: common_types.json ComponentCommon with the catalog component, closed. |
 
 ## Fidelity summary
 
@@ -37,7 +37,7 @@ Primary color token: tokens.color.primary → `#0f172a`
 | `components.button.whenNotToUse` | `(dropped)` | cannot be represented | dspack whenNotToUse is design-intent / a11y knowledge with no A2UI catalog representation. |
 | `components.button.{status,tags}` | `components.Button.x-dspack` | maps cleanly | dspack status/tags carried as catalog component metadata (x-dspack annotation). |
 | `components.card.description` | `components.Card.description` | maps cleanly | dspack component description carried verbatim into the catalog component. |
-| `components.card` | `components.Card.properties.child` | requires synthesis / defaults | A2UI Card takes exactly one child by ID; dspack Card composes via sub-components (CardHeader/CardContent/CardFooter), which collapse to a single child slot. |
+| `components.card` | `components.Card.properties.child` | requires synthesis / defaults | A2UI Card takes exactly one child by ID; dspack Card composes via sub-components (CardHeader/CardContent/CardFooter), which flatten (subFlatten strategy: grouping subs splice their children inline; title/description synthesize Text) and collapse to a single, possibly Column-wrapped, child slot. |
 | `components.card.props.className` | `(dropped)` | cannot be represented | No A2UI Card property corresponds to 'className'. |
 | `components.card.composition` | `(dropped)` | cannot be represented | dspack composition is design-intent / a11y knowledge with no A2UI catalog representation. |
 | `components.card.constraints` | `(dropped)` | cannot be represented | dspack constraints is design-intent / a11y knowledge with no A2UI catalog representation. |
@@ -94,8 +94,8 @@ Primary color token: tokens.color.primary → `#0f172a`
 | `(synthesized)` | `components.Column.properties.align` | requires synthesis / defaults | A2UI-native property declared on a synthesized primitive (no dspack source). |
 | `components.dialog` | `components.Modal` | cannot be represented | dspack Dialog is a compound component (DialogTrigger/Content/Header/Title/Description/Footer/Close) with required-children composition rules, focus management, and a11y roles. A2UI Modal exposes only trigger+content; the composition contract cannot be represented. |
 | `components.dropdown-menu` | `(omitted)` | cannot be represented | No A2UI basic component corresponds to a dropdown menu (items, checkbox/radio items, sub-menus, separators). Omitted. |
-| `tokens.color.primary` | `theme.primaryColor / surfaceProperties.x-dspack-tokens` | requires synthesis / defaults | dspack 'hsl(222.2, 47.4%, 11.2%)' converted to '#0f172a' to satisfy theme.primaryColor's #rrggbb pattern. |
-| `tokens.*` | `theme/surfaceProperties.x-dspack-tokens` | requires synthesis / defaults | Full token palette carried as a documented extension (additionalProperties allows it). |
+| `tokens.color.primary` | `metadata.extensions.dspack_tokens` | requires synthesis / defaults | dspack 'hsl(222.2, 47.4%, 11.2%)' converted to '#0f172a' to satisfy the token extension's primaryColor. |
+| `tokens.*` | `metadata.extensions.dspack_tokens` | requires synthesis / defaults | Full token palette carried as a documented extension (a catalog-level metadata extension). |
 | `tokens.*.{tier,aliasOf}` | `(dropped)` | cannot be represented | Token tier/alias relationships have no A2UI representation; only resolved values survive. |
 | `patterns` | `(dropped)` | cannot be represented | Usage patterns (preferred component combinations): A2UI catalogs describe renderable component shape, not design intent. Deliberate casualty. |
 | `antiPatterns` | `(dropped)` | cannot be represented | Anti-patterns (deliberately ruled-out approaches): A2UI catalogs describe renderable component shape, not design intent. Deliberate casualty. |
@@ -115,6 +115,26 @@ Primary color token: tokens.color.primary → `#0f172a`
 | `badge` | mapped | -> Badge |
 | `dropdown-menu` | unsupported | No A2UI basic component corresponds to a dropdown menu (items, checkbox/radio items, sub-menus, separators). Omitted. |
 | `table` | mapped | -> Table |
+| `alert-dialog.alert-dialog-trigger` | mapped | consumed into prop:triggerLabel |
+| `alert-dialog.alert-dialog-content` | mapped | transparent grouping, traversed by the subtree consumer |
+| `alert-dialog.alert-dialog-header` | mapped | transparent grouping, traversed by the subtree consumer |
+| `alert-dialog.alert-dialog-title` | mapped | consumed into prop:title |
+| `alert-dialog.alert-dialog-description` | mapped | consumed into prop:description |
+| `alert-dialog.alert-dialog-footer` | mapped | transparent grouping, traversed by the subtree consumer |
+| `alert-dialog.alert-dialog-action` | mapped | consumed into prop:confirmLabel |
+| `alert-dialog.alert-dialog-cancel` | mapped | consumed into prop:cancelLabel |
+| `card.card-header` | mapped | transparent grouping |
+| `card.card-title` | mapped | re-identified as text (h3) |
+| `card.card-description` | mapped | re-identified as text (caption) |
+| `card.card-content` | mapped | transparent grouping |
+| `card.card-footer` | mapped | transparent grouping |
+| `table.table-header` | mapped | collected into prop:columns |
+| `table.table-body` | mapped | collected into prop:rows |
+| `table.table-footer` | mapped | dropped: summary rows have no slot in the synthesized caption/columns/rows shape |
+| `table.table-row` | mapped | collected into inline |
+| `table.table-head` | mapped | collected as a scalar item |
+| `table.table-cell` | mapped | collected as a scalar item |
+| `table.table-caption` | mapped | consumed into prop:caption |
 
 ## Warnings (unsupported dspack constructs)
 

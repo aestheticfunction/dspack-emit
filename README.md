@@ -52,8 +52,8 @@ https://github.com/user-attachments/assets/510a781b-4214-49b3-b997-9cbecdc36961
 | --- | --- |
 | `input/shadcn-ui.dspack.json` | Example input: a dspack v0.4 contract from a React+Tailwind system (shadcn/ui). **Pinned to v2.3.0 (8 components) — not current shadcn coverage;** see [`docs/CONTRACT-PIN.md`](docs/CONTRACT-PIN.md). |
 | `src/` | The transformer: source-agnostic engine + data-only profile + versioned emitter + validator. |
-| `surface/settings-card.surface.json` | Hand-authored A2UI v0.9.1 surface instantiating the compiled components. |
-| `out/catalog.v0_9_1.json`, `out/catalog.v1_0.json` | Generated catalogs (no external `$ref`, versioned `catalogId`). |
+| `surface/settings-card.surface.json` | Hand-authored A2UI v0.9.1 surface instantiating the compiled components (`settings-card.v1_0.surface.json`: the same surface in 1.0 message form). |
+| `out/catalog.v0_9_1.json`, `out/catalog.v1_0.json` | Generated catalogs (versioned `catalogId`). The 0.9.1 catalog is self-contained; the 1.0 catalog references the pinned `common_types.json`, as the 1.0 specification requires. |
 | `out/validation-report.*` | Validation + fidelity reports (Markdown + JSON). |
 | `docs/MAPPING.md` | Per-field fidelity narrative and the deliberate casualties. |
 | `demo/` | Standalone Vite + React 19 app rendering the surface via `@a2ui/react`. |
@@ -120,15 +120,15 @@ the repo-relative sample-surface default is skipped (gate A3 then covers
 
 ### Versioned emitter (`--a2ui-version 0.9.1 | 1.0`)
 
-The mapper targets and validates the **v1.0** catalog schema as the primary line, and
-also emits **v0.9.1** for the renderer demo (maintained React renderers are stable on
-v0.9.1). Confirmed against the checked-in fixtures, the only catalog-facing delta is:
+Both versions are emitted from the same mapping result.
 
-- **v0.9.1** → `$defs.theme` (carries `primaryColor`, `#rrggbb`).
-- **v1.0** → `$defs.surfaceProperties` + a top-level `instructions`.
-
-(See `docs/MAPPING.md` for the full confirmation, including the dropped
-`CatalogComponentCommon` def in v1.0, which washes out because we inline all defs.)
+- **v0.9.1**, for the renderer demo and today's consumers: self-contained, with every shared definition inlined and
+  `$defs.theme` carrying `primaryColor` (`#rrggbb`).
+- **v1.0**, conformant with the pinned final specification (P1a): `protocolVersion: "1.0"`, flat components,
+  `common_types.json` references, `anyFunction`, design tokens in `metadata.extensions`, and ARIA-named properties
+  carried by the envelope's `@accessibility`. See [docs/A2UI-1.0-CATALOG.md](docs/A2UI-1.0-CATALOG.md) for each rule,
+  the mapping, the independent validator results and the limitations. A consumer that compiles a 1.0 catalog itself
+  registers `catalogCompanionSchemas(catalog)` beside it.
 
 ## Validation (the hard gate)
 
@@ -136,11 +136,14 @@ v0.9.1). Confirmed against the checked-in fixtures, the only catalog-facing delt
 (draft 2020-12, `strict:false`, `ajv-formats` — the same toolchain A2UI itself uses):
 
 1. **schema-compile + no-external-ref** — ajv compiles the catalog *as a schema*;
-   fails on any unresolved `$ref`, proving it is a valid, fully self-contained schema.
+   fails on any unresolved `$ref`, proving it is a valid, fully self-contained schema
+   (for 1.0: every external reference is one of the specification's listed `common_types.json` types).
 2. **catalog-shape** — validates against a version-specific catalog-shape meta-schema
-   (`src/validate/meta/`), the check that makes v0.9.1 vs v1.0 conformance distinct.
+   (`src/validate/meta/`), the check that makes v0.9.1 vs v1.0 conformance distinct. For 1.0
+   this is the official `catalog_definition.json`, plus dspack's invariants.
 3. **instance** — every component instance in the sample surface validates against the
-   catalog's own `#/$defs/anyComponent`.
+   catalog's own `#/$defs/anyComponent` (for 1.0: as the envelope composes it, `ComponentCommon`
+   with the catalog component, closed; instances must therefore be in 1.0 message form).
 
 The CLI exits non-zero if any gate fails. Both emitted versions currently pass all
 three. The instance gate is proven non-vacuous in the test suite (it rejects a

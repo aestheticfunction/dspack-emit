@@ -52,15 +52,18 @@ const CATALOGS: Record<string, string> = {
   // only credible if authoring a profile as a file changes nothing.
   "shadcn/ts/0.9.1": "7c1b72dfd83dde14",
   "shadcn/json/0.9.1": "7c1b72dfd83dde14",
-  "shadcn/ts/1.0": "2dde439bbf643834",
-  "shadcn/json/1.0": "2dde439bbf643834",
+  // INTENTIONAL MOVE (P1a, A2UI 1.0 catalog conformance): the 1.0 catalog now follows the pinned upstream 1.0
+  // specification (src/transform/emit-v1_0.ts): protocolVersion, common_types references, flat components,
+  // anyFunction, no surfaceProperties. Every 0.9.1 pin above and below is unchanged.
+  "shadcn/ts/1.0": "4512c002e8e5d25b",
+  "shadcn/json/1.0": "4512c002e8e5d25b",
   // INTENTIONAL MOVE (scaffold rewrite): the scaffold now emits the v2
   // primitive language and derives children/text routes from the contract's
   // worked examples, so scaffolded catalogs carry the slots the old scaffold
   // omitted. The old digests described a scaffold that was surface-unusable
   // for props-based contracts; these describe one that emits.
   "astryx-scaffold/0.9.1": "ffb8fd24891bedfc",
-  "astryx-scaffold/1.0": "60f82244302ad1fd",
+  "astryx-scaffold/1.0": "0e38fc1fed8f31ed", // INTENTIONAL MOVE (P1a), as for shadcn/1.0 above
 };
 
 const SURFACES: Record<string, string> = {

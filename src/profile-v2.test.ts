@@ -62,7 +62,7 @@ const VERSIONS: A2uiVersion[] = ["0.9.1", "1.0"];
 /** The v1 pins this file must reproduce — same values as byte-neutral.test.ts. */
 const V1_CATALOG_DIGESTS: Record<string, string> = {
   "0.9.1": "7c1b72dfd83dde14",
-  "1.0": "2dde439bbf643834",
+  "1.0": "4512c002e8e5d25b", // moved with byte-neutral.test.ts (P1a, A2UI 1.0 catalog conformance)
 };
 
 describe("the v2 re-spelling emits byte-identically to the v1 profile", () => {

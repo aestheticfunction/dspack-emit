@@ -97,7 +97,11 @@ export interface A2uiCatalog extends Json {
   title: string;
   description: string;
   catalogId: string;
+  /** A2UI 1.0 only: the specification version the catalog targets. Never written for 0.9.1. */
+  protocolVersion?: string;
   instructions?: string;
+  /** A2UI 1.0 only: catalog-level metadata (`metadata.extensions`). Never written for 0.9.1. */
+  metadata?: Json;
   components: Record<string, Json>;
   functions?: Record<string, Json>;
   $defs: Record<string, Json>;

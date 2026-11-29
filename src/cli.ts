@@ -107,9 +107,12 @@ function parseArgs(argv: string[]): Args {
     in: input!,
     version: (version ?? "0.9.1") as A2uiVersion,
     out: m.get("out") ?? "out",
-    // The sample-surface default is a repo-relative fixture; external callers
+    // The sample-surface default is a repo-relative fixture, one per A2UI
+    // version (the 1.0 sample is in 1.0 message form); external callers
     // (--profile) get a vacuous A3 unless they pass --surface/--emit-surface.
-    surface: m.get("surface") ?? (profile ? undefined : "surface/settings-card.surface.json"),
+    surface:
+      m.get("surface") ??
+      (profile ? undefined : version === "1.0" ? "surface/settings-card.v1_0.surface.json" : "surface/settings-card.surface.json"),
     profile,
     emitSurface: m.get("emit-surface"),
     strictCoverage: m.get("strict-coverage") === "true",

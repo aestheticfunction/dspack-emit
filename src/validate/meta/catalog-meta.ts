@@ -93,11 +93,12 @@ export const catalogMetaSchemas: Record<A2uiVersion, Json> = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://rdombrowski.dev/meta/a2ui-catalog.v1_0.json",
     "title": "A2UI catalog shape (v1.0)",
-    "description": "Structural invariants an A2UI v1.0 catalog must satisfy, derived from the checked-in basic catalog fixture. The version-distinguishing requirement is $defs.surfaceProperties (and the absence of $defs.theme).",
+    "description": "dspack's own invariants for an A2UI v1.0 catalog, checked alongside the official catalog definition (fixtures/a2ui/catalog_definition.v1_0.json, pinned in fixtures/a2ui/PIN.md): it declares protocolVersion 1.0, carries neither the 0.9 theme nor the pre-release surfaceProperties, and never wraps a component in ComponentCommon, which the envelope composes.",
     "type": "object",
     "required": [
       "$schema",
       "$id",
+      "protocolVersion",
       "catalogId",
       "title",
       "description",
@@ -105,6 +106,9 @@ export const catalogMetaSchemas: Record<A2uiVersion, Json> = {
       "$defs"
     ],
     "properties": {
+      "protocolVersion": {
+        "const": "1.0"
+      },
       "catalogId": {
         "type": "string",
         "format": "uri"
@@ -121,17 +125,23 @@ export const catalogMetaSchemas: Record<A2uiVersion, Json> = {
         "minProperties": 1,
         "additionalProperties": {
           "type": "object",
-          "required": [
-            "allOf",
-            "unevaluatedProperties"
-          ],
-          "properties": {
-            "allOf": {
-              "type": "array",
-              "minItems": 1
-            },
-            "unevaluatedProperties": {
-              "const": false
+          "not": {
+            "required": [
+              "allOf"
+            ],
+            "properties": {
+              "allOf": {
+                "contains": {
+                  "required": [
+                    "$ref"
+                  ],
+                  "properties": {
+                    "$ref": {
+                      "pattern": "ComponentCommon$"
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -140,11 +150,20 @@ export const catalogMetaSchemas: Record<A2uiVersion, Json> = {
         "type": "object",
         "required": [
           "anyComponent",
-          "surfaceProperties"
+          "anyFunction"
         ],
         "not": {
-          "required": [
-            "theme"
+          "anyOf": [
+            {
+              "required": [
+                "theme"
+              ]
+            },
+            {
+              "required": [
+                "surfaceProperties"
+              ]
+            }
           ]
         },
         "properties": {
@@ -152,12 +171,6 @@ export const catalogMetaSchemas: Record<A2uiVersion, Json> = {
             "type": "object",
             "required": [
               "oneOf"
-            ]
-          },
-          "surfaceProperties": {
-            "type": "object",
-            "required": [
-              "properties"
             ]
           }
         }

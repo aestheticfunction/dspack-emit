@@ -20,6 +20,8 @@
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { catalogMetaSchemas } from "./meta/catalog-meta.js";
+import { catalogDefinitionV1_0, commonTypesV1_0 } from "./meta/a2ui-v1_0.js";
+import { COMMON_TYPES_V1_0 } from "../transform/emit-v1_0.js";
 import type { A2uiCatalog, A2uiVersion, Json } from "../types.js";
 
 export interface GateResult {
@@ -71,6 +73,35 @@ function externalRefs(node: unknown, acc: string[] = []): string[] {
     }
   }
   return acc;
+}
+
+/**
+ * A2UI 1.0: the one external reference a catalog may make is to a listed standard type in common_types.json, written
+ * relative (`common_types.json#/$defs/<Type>`); anything else makes the catalog invalid (specification rule 3).
+ */
+const COMMON_REF = /^common_types\.json#\/\$defs\/([A-Za-z]+)$/;
+function allowedV1_0Ref(ref: string): boolean {
+  const m = COMMON_REF.exec(ref);
+  return !!m && (COMMON_TYPES_V1_0 as readonly string[]).includes(m[1]!);
+}
+
+/**
+ * The vendored 1.0 common_types, registered where a catalog's relative `common_types.json` reference resolves (beside
+ * the catalog's own $id). Its `catalog.json#/$defs/anyFunction` then resolves to that same catalog, offline: the
+ * specification forbids fetching either over the network.
+ */
+function commonTypesBeside(catalogId: string): Json {
+  return { ...(structuredClone(commonTypesV1_0) as Json), $id: new URL("common_types.json", catalogId).href };
+}
+
+/**
+ * The schemas a consumer must register beside a catalog before compiling it with its own JSON Schema validator.
+ * A 0.9.1 catalog is self-contained: none. A 1.0 catalog references the standard types as `common_types.json#/$defs/…`
+ * (specification rule 3), so it needs the pinned common_types at the URL that reference resolves to; the specification
+ * forbids fetching it. For example, with ajv: `for (const s of catalogCompanionSchemas(catalog)) ajv.addSchema(s)`.
+ */
+export function catalogCompanionSchemas(catalog: A2uiCatalog): Json[] {
+  return catalog.protocolVersion === "1.0" ? [commonTypesBeside(catalog.$id)] : [];
 }
 
 /**
@@ -141,13 +172,17 @@ export function validateCatalog(
 ): ValidationReport {
   const gates: GateResult[] = [];
 
-  // Gate 1 — schema compile + no external $ref + every internal $ref resolves.
-  const exts = externalRefs(catalog);
+  // Gate 1 — schema compile + no external $ref + every internal $ref resolves. In 1.0 the listed standard types in
+  // common_types.json are the one permitted external target, resolved against the vendored copy.
+  const v1 = version === "1.0";
+  const exts = externalRefs(catalog).filter((r) => !(v1 && allowedV1_0Ref(r)));
   const dangling = danglingInternalRefs(catalog);
   let compiled = false;
   let compileErr = "";
   try {
-    newAjv().compile(catalog as unknown as Json);
+    const ajv = newAjv();
+    if (v1) ajv.addSchema(commonTypesBeside(catalog.$id));
+    ajv.compile(catalog as unknown as Json);
     compiled = true;
   } catch (e) {
     compileErr = e instanceof Error ? e.message : String(e);
@@ -157,7 +192,9 @@ export function validateCatalog(
     name: "schema-compile + no-external-ref",
     pass: selfContained,
     detail: selfContained
-      ? "Catalog compiles as a draft-2020-12 JSON Schema; every $ref is internal and resolves."
+      ? v1
+        ? "Catalog compiles as a draft-2020-12 JSON Schema; every $ref is internal or a listed common_types.json type, and resolves."
+        : "Catalog compiles as a draft-2020-12 JSON Schema; every $ref is internal and resolves."
       : !compiled
         ? `ajv failed to compile the catalog as a schema: ${compileErr}`
         : exts.length
@@ -166,17 +203,32 @@ export function validateCatalog(
     errors: exts.length ? [...new Set(exts)] : dangling.length ? dangling : undefined,
   });
 
-  // Gate 2 — catalog shape.
+  // Gate 2 — catalog shape. For 1.0 that is the official catalog definition (vendored, pinned) as well as dspack's own
+  // invariants; for 0.9.1, the derived meta-schema as before.
   const meta = catalogMetaSchemas[version];
   const validateShape = newAjv().compile(meta);
-  const shapeOk = validateShape(catalog) as boolean;
+  let shapeOk = validateShape(catalog) as boolean;
+  const shapeErrors = shapeOk ? [] : (validateShape.errors ?? []).map(fmtErr);
+  if (v1) {
+    const official = newAjv();
+    official.addSchema(commonTypesV1_0);
+    const validateOfficial = official.compile(catalogDefinitionV1_0);
+    if (!validateOfficial(catalog)) {
+      shapeOk = false;
+      shapeErrors.push(...(validateOfficial.errors ?? []).map((e) => `catalog_definition: ${fmtErr(e)}`));
+    }
+  }
   gates.push({
     name: "catalog-shape",
     pass: shapeOk,
     detail: shapeOk
-      ? `Catalog satisfies the A2UI v${version} catalog-shape meta-schema.`
-      : `Catalog violates the v${version} catalog-shape meta-schema.`,
-    errors: shapeOk ? undefined : (validateShape.errors ?? []).map(fmtErr),
+      ? v1
+        ? "Catalog satisfies the official A2UI v1.0 catalog definition and dspack's v1.0 invariants."
+        : `Catalog satisfies the A2UI v${version} catalog-shape meta-schema.`
+      : v1
+        ? "Catalog violates the official A2UI v1.0 catalog definition or dspack's v1.0 invariants."
+        : `Catalog violates the v${version} catalog-shape meta-schema.`,
+    errors: shapeOk ? undefined : shapeErrors,
   });
 
   // Gate 3 — instances (only if the catalog is usable and a surface was supplied).
@@ -197,6 +249,8 @@ export function validateCatalog(
       let instances: Json[] = [];
       try {
         const ajv = newAjv();
+        const commonTypes = v1 ? commonTypesBeside(catalog.$id) : undefined;
+        if (commonTypes) ajv.addSchema(commonTypes);
         ajv.addSchema(catalog as unknown as Json, catalog.$id);
         instances = extractInstances(surface);
         // Manual discrimination instead of the flat `#/$defs/anyComponent`
@@ -231,7 +285,14 @@ export function validateCatalog(
             });
             continue;
           }
-          const validateBranch = ajv.getSchema(`${catalog.$id}#/components/${comp}`);
+          // A 1.0 component is validated the way the envelope composes it (agent_to_renderer.json `Component`):
+          // ComponentCommon plus the catalog component, with no other property. A 0.9.1 component carries its own.
+          const validateBranch = commonTypes
+            ? ajv.compile({
+                allOf: [{ $ref: `${commonTypes.$id}#/$defs/ComponentCommon` }, { $ref: `${catalog.$id}#/components/${comp}` }],
+                unevaluatedProperties: false,
+              })
+            : ajv.getSchema(`${catalog.$id}#/components/${comp}`);
           if (!validateBranch) {
             failures.push(`${where}: could not resolve #/components/${comp} from the catalog.`);
             continue;
@@ -261,7 +322,9 @@ export function validateCatalog(
         pass: failures.length === 0,
         detail:
           failures.length === 0
-            ? `All ${instances.length} surface component instance(s) validate against #/$defs/anyComponent.`
+            ? version === "1.0"
+              ? `All ${instances.length} surface component instance(s) validate as the 1.0 envelope composes them: common_types.json ComponentCommon with the catalog component, closed.`
+              : `All ${instances.length} surface component instance(s) validate against #/$defs/anyComponent.`
             : `${failures.length} instance validation error(s).`,
         errors: failures.length ? failures : undefined,
         ...(errorDetails.length ? { errorDetails } : {}),
