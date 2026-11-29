@@ -20,73 +20,10 @@ import { describe, expect, it } from "vitest";
 import { transformFromJson } from "./transform/index.js";
 import { loadProfile } from "./transform/profile-load.js";
 import type { A2uiVersion, DspackDoc } from "./types.js";
+import { profileDoc } from "./test-fixtures/functions-profile.js";
 
 const repo = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const doc = JSON.parse(readFileSync(repo("input/shadcn-ui.dspack.json"), "utf8")) as DspackDoc;
-
-/** A v2 profile mapping `input`, with a checks slot and two declared functions. */
-const profileDoc = (): Record<string, unknown> => ({
-  profileVersion: "2",
-  catalogTitle: "functions-bearing catalog",
-  catalogDescription: "d",
-  catalogIdBase: "https://example.test/catalogs/fn",
-  instructions: "",
-  primaryColorToken: { category: "color", name: "primary" },
-  surfaceSynthesis: { textComponent: "Text", textProp: "text", wrapComponent: "Column", wrapChildrenProp: "children" },
-  functions: {
-    checkRequired: {
-      description: "True when the bound value is non-empty.",
-      returns: "boolean",
-    },
-    matchesRegexp: {
-      description: "True when the bound value matches the pattern.",
-      returns: "boolean",
-      args: {
-        type: "object",
-        properties: { pattern: { type: "string" } },
-        required: ["pattern"],
-        additionalProperties: false,
-      },
-    },
-  },
-  synthesized: [
-    {
-      a2ui: "Text",
-      commons: ["ComponentCommon"],
-      structural: { text: { schema: { type: "string" }, description: "d", synthNote: "s" } },
-      required: ["text"],
-    },
-    {
-      a2ui: "Column",
-      commons: ["ComponentCommon"],
-      structural: { children: { schema: { type: "array", items: { $ref: "#/$defs/ComponentId" } }, description: "d", synthNote: "s" } },
-      required: ["children"],
-    },
-  ],
-  casualtyComponents: [],
-  components: [
-    {
-      a2ui: "TextField",
-      dspackId: "input",
-      commons: ["ComponentCommon", "Checkable"],
-      structural: {
-        label: { schema: { type: "string" }, description: "d", synthNote: "s" },
-        checks: {
-          schema: { type: "array", items: { $ref: "#/$defs/CheckRule" } },
-          description: "Client-side validation rules for this field.",
-          synthNote: "dspack has no check vocabulary; checks are authored on the surface node.",
-        },
-      },
-      required: ["label"],
-      surface: {
-        routes: [
-          { from: ["self.text"], to: "prop:label", overwrite: true },
-          { from: ["self.props.checks"], to: "prop:checks" },
-        ],
-      },
-    },
-  ],
-});
 
 const VERSIONS: A2uiVersion[] = ["0.9.1", "1.0"];
 

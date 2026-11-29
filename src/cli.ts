@@ -257,7 +257,7 @@ function main(): void {
     const csr = JSON.parse(readFileSync(resolve(args.emitSurface), "utf8")) as DspackSurface;
     let emitted;
     try {
-      emitted = emitSurface(csr, doc, { profile });
+      emitted = emitSurface(csr, doc, { profile, a2uiVersion: args.version });
     } catch (e) {
       if (e instanceof EmitSurfaceError) {
         console.error(`${tag} EMIT-SURFACE FAILED: ${e.message}`);
@@ -266,7 +266,8 @@ function main(): void {
       throw e;
     }
     const name = basename(args.emitSurface).replace(/\.dsurface\.json$|\.json$/, "");
-    const outPath = join(base, `${name}.surface.json`);
+    // The 0.9.1 surface keeps its historical file name; a 1.0 surface is written beside it, never over it.
+    const outPath = join(base, args.version === "0.9.1" ? `${name}.surface.json` : `${name}.${seg}.surface.json`);
     writeFileSync(outPath, JSON.stringify({ messages: emitted.messages }, null, 2) + "\n");
     for (const w of emitted.warnings) console.log(`${tag}   note  ${w.code}: ${w.message}`);
     gateSurfaceFidelity(tag, emitted.fidelity, args.strictSurface);

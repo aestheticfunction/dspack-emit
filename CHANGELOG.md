@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased (proposed 0.9.0)
+
+### A2UI 1.0 message emission (P1b)
+
+`emitSurface` takes `a2uiVersion: "0.9.1" | "1.0"`, defaulting to 0.9.1, which is **byte-identical** to before. With
+0.8.0's catalog, dspack-emit now emits a complete A2UI 1.0 surface: catalog and messages, conformant at the pinned
+upstream commit. Rendering 1.0 and renderer-generated 1.0 actions are not part of this package. Details and
+independent results: [docs/A2UI-1.0-MESSAGES.md](docs/A2UI-1.0-MESSAGES.md).
+
+- One engine. The version decides only how the instances are written. The new exported dialect (`a2uiDialect`,
+  `a2uiVersionOfEnvelope`, `A2UI_MESSAGE_VERSIONS`) spells each version's envelope, binding (`{"@path"}`), call
+  (`{"@call"}`), checks (`@checks`) and accessible attributes, for the emitter and for consumers alike.
+- 1.0 messages:
+  - envelope `"1.0"`;
+  - the 1.0 catalog id;
+  - no `createSurface.theme`. The tokens are the catalog's metadata, and the agent's display name is in
+    `createSurface.metadata.extensions.dspack_surface`;
+  - ARIA properties in `@accessibility`;
+  - authored checks as `@checks`, with `@call` and `@path` conditions.
+- Unsupported versions, `null` included, are refused, naming the supported ones.
+- 1.0 catalog: a profile's structural `checks` on a Checkable component is carried as the trait's `@checks`
+  (`metadata.extensions.dspack_envelope`). Without the trait, it is refused. The packaged profiles are unaffected.
+- CLI: `--a2ui-version 1.0 --emit-surface` writes `<name>.v1_0.surface.json`, and CI emits it.
+- New 1.0 goldens. Every 0.9.1 pin and golden is unchanged.
+
 ## 0.8.0 — 2026-11-29
 
 **Scope of this release: A2UI 1.0 *catalog* conformance only.** It does not emit A2UI 1.0 messages:

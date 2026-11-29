@@ -130,8 +130,10 @@ Both versions are emitted from the same mapping result.
   the mapping, the independent validator results and the limitations. A consumer that compiles a 1.0 catalog itself
   registers `catalogCompanionSchemas(catalog)` beside it.
 
-What "1.0" covers today: the **catalog** (validated against the official specification schema). Surfaces are still
-emitted as 0.9.1 **messages**, and nothing here **renders** 1.0, so this is not complete A2UI 1.0 support.
+Messages: `emitSurface(surface, doc, { a2uiVersion: "1.0" })` writes the surface as A2UI 1.0 messages from the same
+engine (the default stays 0.9.1, byte-identical); see [docs/A2UI-1.0-MESSAGES.md](docs/A2UI-1.0-MESSAGES.md). This
+package emits catalogs and messages; it does not **render** 1.0 or generate 1.0 renderer actions; those belong to the
+consumers.
 
 ## Validation (the hard gate)
 

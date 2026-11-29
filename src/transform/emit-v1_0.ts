@@ -56,6 +56,14 @@ export const ARIA_TO_ACCESSIBILITY: Readonly<Record<string, "label" | "descripti
   "aria-hidden": "hidden",
 };
 
+/**
+ * The component-level extension that records a profile property the 1.0 envelope carries under another name:
+ * `{ properties: { checks: { carriedBy: "@checks", schema: <the property's own schema> } } }`. In 0.9.1 the Checkable
+ * trait's property and a profile's structural `checks` coincide; in 1.0 the trait's property is `@checks`, so a
+ * structural `checks` on a Checkable component is that list, not a second one.
+ */
+export const ENVELOPE_EXTENSION = "dspack_envelope";
+
 /** The catalog-level extension that carries the design tokens (a product-prefixed UAX #31 name). */
 export const TOKEN_EXTENSION = "dspack_tokens";
 /**
@@ -101,6 +109,17 @@ function component(name: string, emitted: Json): Json {
   const properties = (schema.properties ?? {}) as Record<string, Json>;
   const required = ((schema.required ?? []) as string[]).slice();
   const carried: Record<string, Json> = {};
+  const envelope: Record<string, Json> = {};
+  if (properties.checks !== undefined) {
+    if (!traits.includes("Checkable")) {
+      throw new V1Refusal(`components.${name}.checks: a check list without the Checkable trait has no A2UI 1.0 counterpart (1.0 carries checks as the trait's @checks)`);
+    }
+    if (required.includes("checks")) {
+      throw new V1Refusal(`components.${name}.checks: a required check list cannot move to the trait's optional @checks`);
+    }
+    envelope.checks = { carriedBy: "@checks", schema: properties.checks };
+    delete properties.checks;
+  }
   for (const prop of Object.keys(properties)) {
     const attribute = ARIA_TO_ACCESSIBILITY[prop];
     if (attribute) {
@@ -116,9 +135,10 @@ function component(name: string, emitted: Json): Json {
     }
   }
   const flat: Json = { ...schema, properties };
-  if (Object.keys(carried).length > 0) {
-    flat.metadata = { extensions: { [ACCESSIBILITY_EXTENSION]: { properties: carried } } };
-  }
+  const extensions: Json = {};
+  if (Object.keys(carried).length > 0) extensions[ACCESSIBILITY_EXTENSION] = { properties: carried };
+  if (Object.keys(envelope).length > 0) extensions[ENVELOPE_EXTENSION] = { properties: envelope };
+  if (Object.keys(extensions).length > 0) flat.metadata = { extensions };
   if (traits.length === 0) return flat;
   // A trait keeps upstream's basic-catalog form: { type, allOf: [trait, component] }.
   const { metadata, ...body } = flat;
@@ -200,6 +220,10 @@ export function fidelityV1_0(result: MappingResult): FidelityEntry[] {
       continue;
     }
     const aria = /^components\.([^.]+)\.properties\.(.+)$/.exec(f.target);
+    if (aria && aria[2] === "checks") {
+      out.push({ ...f, target: `components.${aria[1]} instance @checks`, note: `${f.note} In A2UI 1.0 the Checkable trait's @checks carries it (metadata.extensions.${ENVELOPE_EXTENSION}).` });
+      continue;
+    }
     if (aria && ARIA_TO_ACCESSIBILITY[aria[2]!]) {
       out.push({
         ...f,
