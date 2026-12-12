@@ -354,7 +354,7 @@ export const profileSchemaV2: Record<string, unknown> = {
                     "description": "Ordered fallback chain; the first selector that yields a value wins.",
                     "items": {
                       "type": "string",
-                      "pattern": "^(self\\.text|self\\.props\\.[A-Za-z][A-Za-z0-9]*|sub\\([a-z][a-z0-9-]*(\\|[a-z][a-z0-9-]*)*\\)\\.(text|label|firstText|subtreeText|children)|children|synthesized\\.action)$"
+                      "pattern": "^(self\\.text|self\\.props\\.[A-Za-z][A-Za-z0-9]*|sub\\([a-z][a-z0-9-]*(\\|[a-z][a-z0-9-]*)*\\)\\.(text|label|firstText|subtreeText|children|label\\.props\\.[A-Za-z][A-Za-z0-9]*)|children|synthesized\\.action)$"
                     }
                   },
                   "to": {
@@ -363,6 +363,23 @@ export const profileSchemaV2: Record<string, unknown> = {
                   },
                   "overwrite": {
                     "type": "boolean"
+                  },
+                  "valueMap": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "description": "Property reads only (self.props.<prop>, sub(<id>).label.props.<prop>): source value to destination value. Every value must be in the destination's enum.",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "default": {
+                    "type": "string",
+                    "description": "Property reads only: written when the named component exists and does not state the property. Must be in the destination's enum."
+                  },
+                  "requires": {
+                    "type": "string",
+                    "pattern": "^sub\\([a-z][a-z0-9-]*(\\|[a-z][a-z0-9-]*)*\\)$",
+                    "description": "self.props.<prop> reads only: the read writes nothing, neither the stated value nor the default, unless the node's subtree (the node itself excluded) holds one of these sub-components. A presence test; it consumes and synthesizes nothing."
                   }
                 }
               }

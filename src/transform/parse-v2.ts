@@ -25,6 +25,7 @@ import {
   WriteOrder,
   emptySurfaceModel,
   isCollect,
+  isPropRead,
   type Collect,
   type CollectJoin,
   type Destination,
@@ -63,6 +64,12 @@ export interface SurfaceV2Route {
   from: string[];
   to: string;
   overwrite?: boolean;
+  /** E3: source value → destination value; property-read routes only. */
+  valueMap?: Record<string, string>;
+  /** E3: written when the named component exists without the property; property-read routes only. */
+  default?: string;
+  /** `self.props` reads only: write nothing unless the subtree holds one of these, spelled `sub(<id>|…)`. */
+  requires?: string;
 }
 
 export interface SurfaceV2Collect {
@@ -137,6 +144,10 @@ const SELECTOR = new RegExp(
   `^(self\\.text|self\\.id|self\\.props\\.(${PROP})|sub\\((${ID}(?:\\|${ID})*)\\)\\.(text|label|firstText|subtreeText|children)|children|synthesized\\.action)$`,
 );
 const DESTINATION = new RegExp(`^(prop|textChild|slot|slots|action):(${PROP})$`);
+/** E2: `sub(<id>|…).label.props.<prop>` — a route selector only. */
+const PROP_READ = new RegExp(`^sub\\((${ID}(?:\\|${ID})*)\\)\\.label\\.props\\.(${PROP})$`);
+/** A `self.props` read's `requires`: `sub(<id>|…)`, naming sub-components only. */
+const REQUIRES = new RegExp(`^sub\\((${ID}(?:\\|${ID})*)\\)$`);
 
 export function parseSelector(raw: string): Selector | null {
   const m = SELECTOR.exec(raw);
@@ -159,6 +170,33 @@ export function parseSelector(raw: string): Selector | null {
     default:
       return { kind: "subtree-text", subs };
   }
+}
+
+/**
+ * A route's selector: every shared form, plus the E2 property read. Kept
+ * apart from `parseSelector` on purpose — collects, joins and donations have
+ * narrower grammars, and a property read must not leak into them.
+ */
+export function parseRouteSelector(raw: string): Selector | null {
+  const shared = parseSelector(raw);
+  if (shared) return shared;
+  const m = PROP_READ.exec(raw);
+  if (!m) return null;
+  return { kind: "sub-label-prop", subs: m[1].split("|"), prop: m[2] };
+}
+
+/**
+ * E4: the destination's closed vocabulary, when the plan declares one — a
+ * structural slot's `schema.enum`, or the `targetEnum` of the propMap entry
+ * writing that name. `undefined` when the destination is open.
+ */
+function vocabularyOf(plan: ComponentPlan, name: string): readonly string[] | undefined {
+  const slot = (plan.structural ?? {})[name] as { schema?: { enum?: unknown } } | undefined;
+  const fromSlot = slot?.schema?.enum;
+  if (Array.isArray(fromSlot) && fromSlot.every((v) => typeof v === "string")) return fromSlot as string[];
+  const mapped = Object.values(plan.propMap ?? {}).find((p) => p.a2ui === name);
+  if (mapped?.targetEnum && mapped.targetEnum.length > 0) return mapped.targetEnum;
+  return undefined;
 }
 
 export function parseDestination(raw: string): Destination | null {
@@ -204,6 +242,8 @@ function orderOfSelector(s: Selector, to: Destination): WriteOrder {
       return WriteOrder.Slot;
     case "children":
       return WriteOrder.Children;
+    case "sub-label-prop":
+      return WriteOrder.PropRead;
   }
 }
 
@@ -344,9 +384,9 @@ export function parseSurfaceV2(surface: SurfaceV2, plan: ComponentPlan, path: st
     const from: Selector[] = [];
     let order: WriteOrder | undefined;
     for (const [j, rawSel] of r.from.entries()) {
-      const sel = parseSelector(rawSel);
+      const sel = parseRouteSelector(rawSel);
       if (!sel) {
-        issues.push({ path: `${at}/from/${j}`, message: `'${rawSel}' is not a selector (closed forms: self.text, self.props.<prop>, sub(<id>|…).<text|label|firstText|subtreeText>, children, synthesized.action)` });
+        issues.push({ path: `${at}/from/${j}`, message: `'${rawSel}' is not a selector (closed forms: self.text, self.props.<prop>, sub(<id>|…).<text|label|firstText|subtreeText>, sub(<id>|…).label.props.<prop>, children, synthesized.action)` });
         continue;
       }
       if (!compatible(sel, to)) {
@@ -403,9 +443,81 @@ export function parseSurfaceV2(surface: SurfaceV2, plan: ComponentPlan, path: st
       }
     }
 
+    // A property read names one component and reads one property of it: E2's
+    // label-bearer, or — when the route carries a value map, a default or
+    // `requires` — the node's own declared property (self.props, L1). A
+    // fallback would make "whose emphasis" depend on which happened to state
+    // it — exactly the ambiguity the read exists to remove. A self.props route
+    // with none of those fields is the verbatim read it always was (E7).
+    const mapped = r.valueMap !== undefined || r.default !== undefined || r.requires !== undefined;
+    if (r.requires !== undefined && from[0].kind !== "self-prop") {
+      issues.push({
+        path: `${at}/requires`,
+        message:
+          "requires applies only to a self.props read (self.props.<prop> with valueMap, default or requires); sub(<id>).label.props.<prop> already names the component it reads",
+      });
+      continue;
+    }
+    const selfRead = mapped && from.some((s) => s.kind === "self-prop");
+    const propRead = selfRead || from.some(isPropRead);
+    if (propRead && r.from.length !== 1) {
+      issues.push({ path: `${at}/from`, message: "a property read takes exactly one selector; it has no fallback chain" });
+      continue;
+    }
+    if (selfRead) order = WriteOrder.PropRead;
+
+    let requires: string[] | undefined;
+    if (r.requires !== undefined) {
+      const m = REQUIRES.exec(r.requires);
+      if (!m) {
+        issues.push({ path: `${at}/requires`, message: `'${r.requires}' is not sub(<id>|…): requires names sub-components` });
+        continue;
+      }
+      requires = m[1].split("|");
+    }
+
+    // E3/E4: value maps, defaults and requires belong to property reads alone,
+    // and only onto a destination with a closed vocabulary, every value of which
+    // the map and default must land inside — refused here, before any emission.
+    const vocabulary = vocabularyOf(plan, to.name);
+    if (mapped) {
+      if (!propRead) {
+        issues.push({
+          path: at,
+          message: "valueMap, default and requires apply only to a property read: self.props.<prop>, or sub(<id>).label.props.<prop>",
+        });
+        continue;
+      }
+      if (!vocabulary) {
+        issues.push({
+          path: `${at}/to`,
+          message: `valueMap, default and requires need a destination with a closed vocabulary; '${to.name}' declares no enum (structural schema.enum or propMap targetEnum)`,
+        });
+        continue;
+      }
+      let valid = true;
+      for (const [k, v] of Object.entries(r.valueMap ?? {})) {
+        if (!vocabulary.includes(v)) {
+          issues.push({ path: `${at}/valueMap/${k}`, message: `valueMap maps '${k}' to '${v}', which is not in '${to.name}''s vocabulary (${vocabulary.join(", ")})` });
+          valid = false;
+        }
+      }
+      if (r.default !== undefined && !vocabulary.includes(r.default)) {
+        issues.push({ path: `${at}/default`, message: `default '${r.default}' is not in '${to.name}''s vocabulary (${vocabulary.join(", ")})` });
+        valid = false;
+      }
+      if (!valid) continue;
+    }
+
     claim(to.name, order!, `routes/${i}`, `${at}/to`);
     const route: Route = { order: order!, from, to, origin: `v2:routes/${i}` };
     if (r.overwrite) route.overwrite = true;
+    if (propRead) {
+      if (r.valueMap !== undefined) route.valueMap = { ...r.valueMap };
+      if (r.default !== undefined) route.default = r.default;
+      if (requires) route.requires = requires;
+      if (vocabulary) route.vocabulary = [...vocabulary];
+    }
     model.routes.push(route);
   }
 

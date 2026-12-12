@@ -78,6 +78,10 @@ visuals in `demo/src/ingest/components/`. Their dspack composition is a document
 | `card.className` | — | cannot be represented | arbitrary class injection is outside the A2UI catalog contract. |
 | (A2UI-native) `Button.child`, `Button.action`, `Card.child`, `TextField.label/value`, `Column.children` | — | requires synthesis | structural slots A2UI requires that dspack does not express. |
 
+These rows describe the packaged v1 profile, which 0.10.0 leaves unchanged. A v2 profile can carry
+all six button variants one to one, and a compound's trigger and confirm emphasis, with the property
+reads and value maps in [PROFILES.md](./PROFILES.md).
+
 ## Design tokens
 
 | dspack | A2UI | Class | Notes |

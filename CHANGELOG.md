@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.10.0 — 2026-12-12
+
+**Scope of this release: carrying button emphasis (dspack-studio F2).** A v2 profile can now read a property of the
+label-bearing component inside a sub, and a compound's own declared property, through a value map and a closed
+vocabulary. Profiles that use none of the new forms emit exactly what 0.9.0 emitted: catalogs, reports and messages,
+at both A2UI versions. The packaged v1 profile and its outputs are unchanged.
+
+- **E2 `sub(<id>).label.props.<prop>`** (routes only): a property of the component `sub(<id>).label` reads: same
+  component, same predicate, never an incidental descendant.
+- **`self.props.<prop>` property reads.** A `self.props` route that carries `valueMap`, `default` or `requires` reads the
+  node's own declared property through E3 and E4 below. A `self.props` route with none of them is the verbatim read it
+  always was.
+- **`requires: "sub(<id>|…)"`** (`self.props` property reads only): the read writes nothing, neither the stated value nor
+  the default, unless the node's subtree (the node itself excluded) holds one of those sub-components. A presence test,
+  never a consumption: it synthesizes nothing, and a stated value that does not land is reported dropped with the
+  reason. The contract must declare the named subs.
+- A property read is a read, not a consumption: it resolves no sub's coverage, claims nothing from a slot region,
+  takes exactly one selector, and writes after consumption.
+- **E3 `valueMap` and `default`** on property reads only. An unmapped value passes through unchanged and is never
+  defaulted. The default applies only when the component the read names exists and does not state the property (for a
+  `self.props` read with `requires`, only when a required sub is present); with no component, the destination stays
+  absent.
+- **E4 closed vocabulary.** The destination's enum (structural `schema.enum` or propMap `targetEnum`) is enforced. Map
+  values and defaults outside it refuse at load; a routed value outside it, or a binding, refuses at emission, naming
+  the route, the selector, the destination and the value. A property read with `valueMap`, `default` or `requires`
+  needs such an enum. For a `self.props` read, every value the contract allows for the property must land inside it,
+  or the profile refuses against the contract.
+- **E5 report honesty (v2 only).** A declared prop read verbatim by a v2 `self.props.<prop>` route is reported
+  `maps-cleanly` into the route's destination, with no `dropped-prop` warning. A `self.props` property read is reported
+  `synthesis-defaults`, naming its value map, default and `requires`. v1 reports are unchanged, including the same
+  inaccuracy for v1 `structuralPassthrough` of a declared prop: a known v1 limitation, kept for byte compatibility.
+- **E6** profile version stays `"2"`. The profile schema admits the new spelling and the new route field (`requires`)
+  in routes alone, and 0.9.0's schema closes route objects, so 0.9.0 and earlier refuse a profile that uses any of them
+  at load, rather than misreading it.
+- **E7** a test locks 0.9.0's output for the production shadcn/ui v3 pair; `byte-neutral.test.ts` continues to pin the
+  packaged pairs.
+- **Withdrawn before release: E1 `sub(<id>).props.<prop>`**, a sub-component's own property, from this release's first
+  candidate. dspack-gen gives a sub-component no properties (lint refuses one; the generation grammar has no branch for
+  one), so no contract it accepts could state the value. F2 declares the confirm's emphasis on the compound instead.
+  The spelling is refused at load.
+
 ## 0.9.0 — 2026-11-29
 
 **Scope of this release: A2UI 1.0 catalogs and messages.** dspack-emit emits a conformant A2UI 1.0 catalog (0.8.0)

@@ -188,7 +188,74 @@ Every plan answers three questions:
 **Selectors** (closed set — there is no expression language, no JSON paths,
 no predicates): `self.text`, `self.props.<prop>`,
 `sub(<id>|…).text` / `.label` / `.firstText` / `.subtreeText`,
+`sub(<id>|…).label.props.<prop>` (routes only, 0.10.0),
 `children`, `synthesized.action`.
+
+**Property reads** (0.10.0). Two route forms read a property instead of
+text:
+
+- `sub(<id>).label.props.<prop>` reads a property of the component
+  `sub(<id>).label` reads: the first label-bearing descendant inside the sub.
+  Same component, same predicate, never an incidental descendant. Some
+  label-bearing component of the contract must declare the property.
+- `self.props.<prop>` with `valueMap`, `default` or `requires` reads the node's
+  own declared property. The contract must declare it on the component. A
+  `self.props` route with none of those fields is the verbatim read it always
+  was, unchanged.
+
+A property read is a read, not a consumption: it resolves no sub's coverage,
+claims nothing from a slot region, and takes exactly one selector. It writes
+after consumption, so it can never decide which sibling a consuming route
+takes. Only property reads may carry:
+
+- `valueMap`: source value to destination value. A value with no entry passes
+  through unchanged; it is never silently defaulted.
+- `default`: written only when the named component exists and does not state
+  the property. With no such component the destination stays absent.
+- `requires: "sub(<id>|…)"`, on a `self.props` read only: the read writes
+  nothing, neither the stated value nor the default, unless the node's subtree
+  (the node itself excluded) holds one of those sub-components. The scope is
+  the one `sub(<id>).text` reads. It is a presence test, never a consumption,
+  and it synthesizes nothing. A stated value that does not land is reported
+  dropped, with the reason. The contract must declare the named subs.
+
+The destination's enum (a structural slot's `schema.enum`, or the `targetEnum`
+of the propMap entry writing that name) closes the vocabulary. Map values and
+the default must lie inside it, or the profile refuses at load. A routed value
+outside it, or a binding, refuses at emission, naming the route, the selector,
+the destination and the value; a stated value is checked before anything else,
+so it refuses even where it would not land. A property read with `valueMap`,
+`default` or `requires` needs such an enum. For a `self.props` read, every value
+the contract allows for the property must land inside the vocabulary, through
+the map or unchanged, or the profile refuses against the contract.
+
+```jsonc
+"routes": [
+  { "from": ["sub(alert-dialog-trigger).label.props.variant"], "to": "prop:triggerVariant",
+    "valueMap": { "default": "primary", "secondary": "secondary", "outline": "outline",
+                  "destructive": "destructive", "ghost": "ghost", "link": "link" },
+    "default": "primary" },
+  // The confirm action has no Button to read, and a sub-component carries no
+  // properties, so the contract declares alert-dialog.props.actionVariant.
+  { "from": ["self.props.actionVariant"], "to": "prop:confirmVariant",
+    "valueMap": { "default": "primary", "secondary": "secondary", "outline": "outline",
+                  "destructive": "destructive", "ghost": "ghost", "link": "link" },
+    "default": "primary", "requires": "sub(alert-dialog-action)" }
+]
+```
+
+There is no `sub(<id>).props.<prop>`: dspack-gen gives a sub-component no
+properties, so no contract it accepts could state one. (0.10.0's first
+candidate had it; it was withdrawn before release.)
+
+**Report honesty for routed props** (0.10.0, v2 only). A declared contract prop
+that a v2 `self.props.<prop>` route reads verbatim is reported `maps-cleanly`
+into the route's declared destination, with no `dropped-prop` warning. One read
+through a value map, default or `requires` is reported `synthesis-defaults`,
+with the map, the default and the condition named. v1
+reports are unchanged: a v1 `structuralPassthrough` of a declared prop is
+still reported `cannot-represent`, a known v1 limitation kept for byte
+compatibility.
 
 **Destinations** (names are literal, never computed): `prop:<name>`,
 `textChild:<name>`, `slot:<name>`, `slots:<name>`, `action:<name>`. Every
