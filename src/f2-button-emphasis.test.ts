@@ -224,7 +224,9 @@ describe("L1: the confirm's emphasis is the alert-dialog compound's own declared
     expect(refusal(() => emitRoot(doc, root))).toBeInstanceOf(EmitSurfaceError);
     for (const v of VERSIONS) {
       const out = transform(f2Contract(), v, { messages: [] }, loadProfile(f2ProfileJson()));
-      const slotSchema = (out.catalog.components.AlertDialog as any).allOf.at(-1).properties.confirmVariant;
+      // A2UI 0.9.1 wraps a component's own properties in allOf beside ComponentCommon; 1.0 states them directly.
+      const entry = out.catalog.components.AlertDialog as any;
+      const slotSchema = (entry.allOf ? entry.allOf.at(-1) : entry).properties.confirmVariant;
       expect(slotSchema).toMatchObject({ type: "string", enum: SIX });
       expect(JSON.stringify(slotSchema)).not.toMatch(/Dynamic|path/);
     }
@@ -255,6 +257,17 @@ describe("L1: the confirm's emphasis is the alert-dialog compound's own declared
       expect(stated.fidelity.some((f) => f.kind === "dropped" && f.source.includes("actionVariant"))).toBe(true);
     });
   }
+
+  it("an invalid value is refused even where it would not land: no confirm action does not excuse it", () => {
+    const doc = f2Contract();
+    const root = deleteAccount(doc, (d) => {
+      removeAction(d);
+      d.props.actionVariant = "fancy";
+    });
+    const error = refusal(() => emitRoot(doc, root));
+    expect(error).toBeInstanceOf(EmitSurfaceError);
+    expect(error.message).toContain('"fancy"');
+  });
 
   it("each dialog carries its own emphasis", () => {
     const doc = f2Contract();
@@ -318,7 +331,8 @@ describe("L1: the confirm's emphasis is the alert-dialog compound's own declared
     const json = f2ProfileJson((p) => (confirmRoute(p).from = ["self.props.emphasis"]));
     const error = refusal(() => transform(f2Contract(), "0.9.1", { messages: [] }, loadProfile(json)));
     expect(error).toBeInstanceOf(ProfileContractError);
-    expect(error.message).toMatch(/alert-dialog.*emphasis/);
+    expect(error.message).toContain("self.props.emphasis");
+    expect(error.message).toContain("'alert-dialog' does not declare");
   });
 
   it("every value the contract allows must land inside the vocabulary: a map missing one is refused against the contract", () => {
