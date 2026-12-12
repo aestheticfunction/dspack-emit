@@ -22,7 +22,7 @@
 import type { DspackDoc } from "../types.js";
 import type { Profile } from "./profiles.js";
 import { surfaceModelOf } from "./desugar.js";
-import { describeDestination, describeSelector, isPropRead, referencedSubs, unclassifiedSubs, type Donation, type SurfaceModel } from "./model.js";
+import { describeDestination, describeSelector, isPropRead, referencedSubs, unclassifiedSubs, WriteOrder, type Donation, type SurfaceModel } from "./model.js";
 
 export interface ProfileContractIssue {
   path: string;
@@ -45,7 +45,20 @@ export class ProfileContractError extends Error {
 
 interface ContractComponent {
   props?: Record<string, unknown>;
-  composition?: { subComponents?: Array<{ id: string; props?: Record<string, unknown> }> };
+  composition?: { subComponents?: Array<{ id: string }> };
+}
+
+/**
+ * A contract prop's closed set of values, when it declares one: an enum's
+ * `values` (objects with a `value`, or plain strings). `undefined` for an open
+ * prop — then only the emission's vocabulary check stands between a value and
+ * the catalog.
+ */
+function contractEnumValues(prop: unknown): string[] | undefined {
+  const values = (prop as { values?: unknown } | undefined)?.values;
+  if (!Array.isArray(values)) return undefined;
+  const out = values.map((v) => (typeof v === "string" ? v : (v as { value?: unknown } | null)?.value));
+  return out.every((v): v is string => typeof v === "string") ? out : undefined;
 }
 
 /** Every sub-component id a model's selectors, collects, and subs name. */
@@ -131,36 +144,61 @@ export function validateProfileAgainstContract(profile: Profile, doc: DspackDoc)
       }
     }
 
-    // E1/E2 property reads: the sub must be one this compound declares, and
-    // the property must be declared where the read lands — by the sub itself
-    // (E1), or by a label-bearing component of this contract (E2). A read of an
-    // undeclared property would carry nothing honest, so it refuses here.
-    const subEntries = new Map((component.composition?.subComponents ?? []).map((s) => [s.id, s]));
+    // E2 property reads: the sub must be one this compound declares, and the
+    // property must be declared by a label-bearing component of this contract
+    // — the only components the read can land on. A read of an undeclared
+    // property would carry nothing honest, so it refuses here.
+    const subEntries = new Set(declaredSubs);
     for (const r of model.routes) {
       for (const sel of r.from) {
         if (!isPropRead(sel)) continue;
         for (const sub of sel.subs) {
-          const entry = subEntries.get(sub);
-          if (!entry) {
+          if (!subEntries.has(sub)) {
             issues.push({
               path: at,
               message: `${describeSelector(sel)} names '${sub}', which is not a declared sub-component of '${plan.dspackId}' (declared subs: ${declaredSubs.length ? declaredSubs.join(", ") : "none"})`,
             });
-            continue;
-          }
-          if (sel.kind === "sub-prop" && !(sel.prop in (entry.props ?? {}))) {
-            issues.push({
-              path: at,
-              message: `${describeSelector(sel)} reads '${sel.prop}', which the sub-component '${sub}' does not declare in this contract`,
-            });
           }
         }
-        if (sel.kind === "sub-label-prop") {
-          const declaredBy = labelBearers.filter((p) => sel.prop in (components[p.dspackId!]?.props ?? {}));
-          if (declaredBy.length === 0) {
+        const declaredBy = labelBearers.filter((p) => sel.prop in (components[p.dspackId!]?.props ?? {}));
+        if (declaredBy.length === 0) {
+          issues.push({
+            path: at,
+            message: `${describeSelector(sel)} reads '${sel.prop}', but no label-bearing component of this contract declares it`,
+          });
+        }
+      }
+    }
+
+    // A self.props property read (L1: a value map, default or requires on a
+    // self.props route). The property itself is held to the contract above
+    // (namedSelfProps); here, `requires` must name subs this compound declares,
+    // and when the contract closes the property's values, every one of them
+    // must land inside the destination's vocabulary — through the value map, or
+    // unchanged. A declared value the emission would refuse is a profile defect,
+    // refused at entry rather than on the first surface that states it.
+    for (const r of model.routes) {
+      const sel = r.from[0];
+      if (r.order !== WriteOrder.PropRead || sel?.kind !== "self-prop") continue;
+      for (const sub of r.requires ?? []) {
+        if (!subEntries.has(sub)) {
+          issues.push({
+            path: at,
+            message: `requires names '${sub}', which is not a declared sub-component of '${plan.dspackId}' (declared subs: ${declaredSubs.length ? declaredSubs.join(", ") : "none"})`,
+          });
+        }
+      }
+      const values = contractEnumValues(component.props?.[sel.prop]);
+      if (values && r.vocabulary) {
+        for (const value of values) {
+          const landed = r.valueMap && Object.prototype.hasOwnProperty.call(r.valueMap, value) ? r.valueMap[value] : value;
+          if (!r.vocabulary.includes(landed)) {
             issues.push({
               path: at,
-              message: `${describeSelector(sel)} reads '${sel.prop}', but no label-bearing component of this contract declares it`,
+              message:
+                `the contract allows ${plan.dspackId}.${sel.prop} to be '${value}', which ` +
+                (r.valueMap ? "the route's value map does not translate and " : "") +
+                `is outside '${r.to.name}''s vocabulary (${r.vocabulary.join(", ")}); every declared value must land inside it`,
             });
           }
         }

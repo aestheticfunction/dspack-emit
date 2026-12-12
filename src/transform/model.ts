@@ -127,23 +127,22 @@ export type Selector =
   /** No source: a declarative A2UI action synthesized from a deterministic slug. */
   | { kind: "synthesized-action" }
   /**
-   * E1: one declared property of the first node, in document order and the
-   * node itself included, whose component is one of `subs`. A READ, never a
-   * consumption: it accounts for no sub-component and moves nothing out of the
-   * subtree. Route-only, with exactly one selector.
-   */
-  | { kind: "sub-prop"; subs: string[]; prop: string }
-  /**
    * E2: one property of the label-bearing component `sub-label` reads — the
    * first descendant inside one of `subs` that carries text and whose own plan
    * projects text as a child label. Same component, same predicate; never an
-   * incidental descendant that happens to carry the property. Route-only.
+   * incidental descendant that happens to carry the property. A READ, never a
+   * consumption: it accounts for no sub-component. Route-only, with exactly
+   * one selector.
+   *
+   * (E1, `sub(<id>).props.<prop>`, a sub-component's own property, was
+   * withdrawn before release: dspack-gen gives a sub-component no properties,
+   * so no contract it accepts can state the value E1 would read. A compound's
+   * own declared property is read with `self-prop` instead — see Route.)
    */
   | { kind: "sub-label-prop"; subs: string[]; prop: string };
 
-/** E1/E2: the selectors that read a sub-component's property rather than consuming it. */
-export const isPropRead = (s: Selector): s is Extract<Selector, { kind: "sub-prop" | "sub-label-prop" }> =>
-  s.kind === "sub-prop" || s.kind === "sub-label-prop";
+/** E2: the selector that reads a sub-component's property rather than consuming it. */
+export const isPropRead = (s: Selector): s is Extract<Selector, { kind: "sub-label-prop" }> => s.kind === "sub-label-prop";
 
 /**
  * Where information lands on the emitted instance. Names are literal — never
@@ -178,11 +177,12 @@ export enum WriteOrder {
   /** Sub-scoped consumption. Resolved by ONE document-order walk (see below). */
   Consume = 20,
   /**
-   * E1/E2 property reads. After consumption, so the consumed values are
-   * settled first and a property read can never decide which sibling a
-   * consuming route takes; before every collect.
+   * Property reads: E2's label-bearer read, and a `self.props` read that
+   * carries a value map, default or `requires` (E3/E4). After consumption, so
+   * the consumed values are settled first and a property read can never decide
+   * which sibling a consuming route takes; before every collect.
    */
-  SubProp = 25,
+  PropRead = 25,
   /** Repetition, and the caption-style routes that belong to the same strategy. */
   CollectLead = 30,
   Collect = 31,
@@ -219,9 +219,21 @@ export interface Route {
   /**
    * E3, property reads only: written when the component the selector names
    * EXISTS and does not state the property. With no such component the
-   * destination stays absent; a default never conjures a component.
+   * destination stays absent; a default never conjures a component. For a
+   * `self.props` read the component is the node itself, so `requires` is what
+   * says when the property means anything.
    */
   default?: string;
+  /**
+   * `self.props` property reads only: the read writes NOTHING — neither the
+   * stated value nor the default — unless the node's subtree (the node itself
+   * excluded) holds one of these sub-components. The scope is the one
+   * `sub(<id>).text` reads: the whole subtree, first in document order. A
+   * presence test, never a consumption: it accounts for no sub-component and
+   * synthesizes none. (L1: the confirm's emphasis is meaningless without a
+   * confirm action, and must never bring one into being.)
+   */
+  requires?: readonly string[];
   /**
    * E4, property reads only: the destination's closed vocabulary, resolved at
    * load from the plan's structural slot (`schema.enum`) or propMap entry
@@ -367,8 +379,6 @@ export function describeSelector(s: Selector): string {
       return "self.id";
     case "synthesized-action":
       return "synthesized.action";
-    case "sub-prop":
-      return `sub(${s.subs.join("|")}).props.${s.prop}`;
     case "sub-label-prop":
       return `sub(${s.subs.join("|")}).label.props.${s.prop}`;
   }
@@ -405,8 +415,9 @@ export function referencedSubs(model: SurfaceModel): Map<string, string> {
     if (!subs.has(id)) subs.set(id, how);
   };
 
-  // E1/E2 property reads are deliberately absent: reading a sub's property
-  // consumes nothing, so it cannot resolve that sub's coverage decision.
+  // Property reads, and a route's `requires`, are deliberately absent: reading
+  // a property or testing a sub's presence consumes nothing, so neither can
+  // resolve that sub's coverage decision.
   const fromSelector = (s: Selector, how: string): void => {
     if (s.kind === "sub-text" || s.kind === "sub-label" || s.kind === "sub-text-lift" || s.kind === "subtree-text" || s.kind === "sub-children") {
       for (const id of s.subs) note(id, how);

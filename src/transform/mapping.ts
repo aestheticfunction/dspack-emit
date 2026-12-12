@@ -5,7 +5,7 @@
  * dspack JSON and the profile — never framework code.
  */
 import { surfaceModelOf } from "./desugar.js";
-import { deriveSubCoverage, describeDestination } from "./model.js";
+import { deriveSubCoverage, describeDestination, WriteOrder, type Route } from "./model.js";
 import type {
   CoverageEntry,
   DspackComponent,
@@ -290,12 +290,16 @@ function buildComponent(
   // dropped-prop warning would be false. v1 stays frozen: its reports are a
   // compatibility surface (byte-neutral.test.ts), so the same shape there keeps
   // its historical, inaccurate classification. Recorded as a known v1 limitation.
-  const routedSourceProps = new Map<string, { origin: string; to: string; name: string }>();
+  // A self.props PROPERTY read (L1: the route carries a value map, a default
+  // or requires) is carried too, but not verbatim: it is reported with the map,
+  // the default and the presence condition named, as synthesis-defaults, so the
+  // report never calls a translated or defaulted value a clean copy.
+  const routedSourceProps = new Map<string, { origin: string; to: string; name: string; route: Route }>();
   if (language === "v2" && plan.dspackId) {
     for (const r of surfaceModelOf(plan).routes) {
       for (const sel of r.from) {
         if (sel.kind === "self-prop" && !routedSourceProps.has(sel.prop)) {
-          routedSourceProps.set(sel.prop, { origin: r.origin, to: describeDestination(r.to), name: r.to.name });
+          routedSourceProps.set(sel.prop, { origin: r.origin, to: describeDestination(r.to), name: r.to.name, route: r });
         }
       }
     }
@@ -306,6 +310,24 @@ function buildComponent(
     for (const srcProp of Object.keys(dspackComp.props)) {
       if (mappedSourceProps.has(srcProp)) continue;
       const routed = routedSourceProps.get(srcProp);
+      if (routed && routed.route.order === WriteOrder.PropRead) {
+        const { valueMap, default: fallback, requires } = routed.route;
+        const map = valueMap
+          ? `through its value map (${Object.entries(valueMap).map(([k, v]) => `${k}→${v}`).join(", ")})`
+          : "unmapped";
+        const when = requires ? `only when ${requires.join("|")} is present` : "whenever the property is absent";
+        fidelity.push({
+          source: `components.${plan.dspackId}.props.${srcProp}`,
+          target: `components.${plan.a2ui}.properties.${routed.name}`,
+          class: "synthesis-defaults",
+          note:
+            `Carried by the surface route ${routed.origin} (self.props.${srcProp} -> ${routed.to}) into the plan's declared '${routed.name}', ${map}` +
+            (fallback !== undefined ? `, with default '${fallback}' written ${when}` : "") +
+            (requires ? `; nothing is written without ${requires.join("|")}` : "") +
+            `; a value outside '${routed.name}''s vocabulary is refused at emission.`,
+        });
+        continue;
+      }
       if (routed) {
         fidelity.push({
           source: `components.${plan.dspackId}.props.${srcProp}`,

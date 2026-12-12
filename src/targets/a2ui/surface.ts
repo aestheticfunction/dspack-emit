@@ -475,7 +475,7 @@ class SurfaceEmitter {
         steps.push({ order: route.order, run: () => this.applySlotRoute(node, model, route, rule, instance, path, treePath) });
         continue;
       }
-      if (route.order === WriteOrder.SubProp) {
+      if (route.order === WriteOrder.PropRead) {
         steps.push({ order: route.order, run: () => this.applyPropRead(node, route, rule, instance, path, treePath) });
         continue;
       }
@@ -770,9 +770,8 @@ class SurfaceEmitter {
 
       case "children":
       case "synthesized-action":
-      // E1/E2 are applied by applyPropRead, never resolved as fallbacks (a
+      // E2 is applied by applyPropRead, never resolved as a fallback (a
       // property read takes exactly one selector).
-      case "sub-prop":
       case "sub-label-prop":
         return undefined;
     }
@@ -805,29 +804,33 @@ class SurfaceEmitter {
     return hit;
   }
 
-  /** E1: the first node, in document order and the node itself included, whose component is one of `subs`. */
-  private firstOfSubs(node: SurfaceNode, subs: readonly string[], path: string): { node: SurfaceNode; path: string } | undefined {
-    let hit: { node: SurfaceNode; path: string } | undefined;
-    const visit = (n: SurfaceNode, nPath: string): void => {
-      if (hit !== undefined) return;
-      if (subs.includes(n.component)) {
-        hit = { node: n, path: nPath };
-        return;
-      }
-      collectChildren(n).forEach((child, i) => visit(child.node, `${nPath}${child.suffix}[${i}]`));
-    };
-    visit(node, path);
-    return hit;
+  /**
+   * Whether the node's subtree — the node itself excluded — holds a node whose
+   * component is one of `subs`: the scope `sub(<id>).text` reads (the whole
+   * subtree). A presence test for a `self.props` read's `requires`.
+   */
+  private holdsSub(node: SurfaceNode, subs: readonly string[]): boolean {
+    const visit = (n: SurfaceNode): boolean =>
+      (n !== node && subs.includes(n.component)) || collectChildren(n).some((child) => visit(child.node));
+    return visit(node);
   }
 
   /**
-   * E1–E4: one property read. Names one component (E1: the first of the subs;
-   * E2: the label-bearer), reads one property, maps it through the route's
-   * valueMap (an unmapped value passes through unchanged), writes the default
-   * only when that component EXISTS and states nothing, and refuses a value
-   * outside the destination's vocabulary — naming the route, the selector,
-   * the destination and the value. With no such component the destination
-   * stays absent and nothing is recorded: a default never conjures one.
+   * One property read (E2–E4, and L1's self.props read). Names one component
+   * (E2: the label-bearer; self.props: the node itself), reads one property,
+   * maps it through the route's valueMap (an unmapped value passes through
+   * unchanged), and refuses a value outside the destination's vocabulary —
+   * naming the route, the selector, the destination and the value. A stated
+   * value is held to the vocabulary before anything else, so an invalid one
+   * refuses even where it would not land.
+   *
+   * The default is written only when that component EXISTS and states
+   * nothing. With no such component the destination stays absent and nothing
+   * is recorded: a default never conjures a component. A self.props read's
+   * `requires` is the same rule for the node itself: without one of those
+   * sub-components in its subtree the read writes nothing — not the value,
+   * not the default — and a stated value is reported dropped, never carried
+   * onto a component that does not exist and never the cause of one.
    */
   private applyPropRead(
     node: SurfaceNode,
@@ -838,34 +841,74 @@ class SurfaceEmitter {
     treePath: readonly number[],
   ): void {
     const selector = route.from[0];
-    if (!isPropRead(selector)) return;
-    const target =
-      selector.kind === "sub-prop" ? this.firstOfSubs(node, selector.subs, path) : this.labelBearer(node, selector.subs, path);
+    let target: { node: SurfaceNode; path: string } | undefined;
+    if (selector.kind === "self-prop") target = { node, path };
+    else if (isPropRead(selector)) target = this.labelBearer(node, selector.subs, path);
+    else return;
     if (!target) return;
 
     const stated = target.node.props?.[selector.prop];
+    const refuseOffVocabulary = (value: unknown): void => {
+      if (route.vocabulary && !(typeof value === "string" && route.vocabulary.includes(value))) {
+        throw new EmitSurfaceError(
+          `${route.origin} (${describeSelector(selector)} → ${route.to.name}): '${target!.node.component}' at ${target!.path} states ` +
+            `${selector.prop} ${JSON.stringify(stated)}` +
+            (value !== stated ? `, mapped to ${JSON.stringify(value)},` : "") +
+            ` outside '${route.to.name}''s vocabulary (${route.vocabulary.join(", ")}); ` +
+            `an off-vocabulary value is refused, never passed through or defaulted`,
+          path,
+        );
+      }
+    };
+
     let value: unknown;
     let note: string | undefined;
+    if (stated !== undefined) {
+      if (route.valueMap && typeof stated === "string" && Object.prototype.hasOwnProperty.call(route.valueMap, stated)) {
+        value = route.valueMap[stated];
+        if (value !== stated) note = `value map: '${stated}' → '${value as string}'`;
+      } else {
+        value = stated;
+      }
+      refuseOffVocabulary(value);
+    }
+
+    if (selector.kind === "self-prop" && route.requires && !this.holdsSub(node, route.requires)) {
+      if (stated !== undefined) {
+        const absent = route.requires.join("|");
+        this.diagnostics.push(
+          {
+            code: "surface-prop-dropped",
+            message: `${path}: prop '${selector.prop}' on '${node.component}' not carried: ${route.origin} writes '${route.to.name}' only when '${absent}' is present, and none is; nothing is synthesized for it.`,
+          },
+          treePath,
+          Band.BeforeChildren,
+          Phase.PropMap,
+          rule,
+        );
+        this.diagnostics.pushFidelity(
+          {
+            source: `${path} (${node.component}.props.${selector.prop})`,
+            destination: "(discarded)",
+            origin: route.origin,
+            kind: "dropped",
+            class: "lossy",
+            note: `no '${absent}' in the subtree: the property describes a component that is not there, so it is not written`,
+          },
+          treePath,
+          Band.BeforeChildren,
+          Phase.PropMap,
+          rule,
+        );
+      }
+      return;
+    }
+
     if (stated === undefined) {
       if (route.default === undefined) return;
       value = route.default;
       note = `default '${route.default}': '${target.node.component}' states no '${selector.prop}'`;
-    } else if (route.valueMap && typeof stated === "string" && Object.prototype.hasOwnProperty.call(route.valueMap, stated)) {
-      value = route.valueMap[stated];
-      if (value !== stated) note = `value map: '${stated}' → '${value as string}'`;
-    } else {
-      value = stated;
-    }
-
-    if (route.vocabulary && !(typeof value === "string" && route.vocabulary.includes(value))) {
-      throw new EmitSurfaceError(
-        `${route.origin} (${describeSelector(selector)} → ${route.to.name}): '${target.node.component}' at ${target.path} states ` +
-          `${selector.prop} ${JSON.stringify(stated)}` +
-          (value !== stated ? `, mapped to ${JSON.stringify(value)},` : "") +
-          ` outside '${route.to.name}''s vocabulary (${route.vocabulary.join(", ")}); ` +
-          `an off-vocabulary value is refused, never passed through or defaulted`,
-        path,
-      );
+      refuseOffVocabulary(value);
     }
 
     const landed = this.write(instance, route.to.name, value as Json[keyof Json], route.overwrite);
@@ -913,9 +956,18 @@ class SurfaceEmitter {
         .filter((r) => r.from.some((s) => s.kind === "self-prop" && s.prop === r.to.name))
         .map((r) => (r.from.find((s) => s.kind === "self-prop") as { prop: string }).prop),
     );
+    // A prop a self.props PROPERTY read carries (value map, default or
+    // requires) is that route's to account for: it records the projection, or
+    // the drop and its reason. With no prop-map entry of its own, reporting it
+    // "no A2UI projection" here as well would be false when the route carried
+    // it. A prop that also has a prop-map entry keeps its own projection.
+    const readByRoute = new Set(
+      model.routes.flatMap((r) => (r.order === WriteOrder.PropRead && r.from[0]?.kind === "self-prop" ? [r.from[0].prop] : [])),
+    );
     for (const [prop, raw] of Object.entries(node.props ?? {})) {
       if (routedVerbatim.has(prop)) continue;
       const pp = plan.propMap?.[prop];
+      if (!pp && readByRoute.has(prop)) continue;
       if (!pp) {
         this.recordDrop(instance, { prop, raw, component: node.component, path, reason: "no-projection" });
         this.diagnostics.push(
