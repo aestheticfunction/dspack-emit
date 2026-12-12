@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 — unreleased (release candidate)
+## 0.10.0 — 2026-12-12
 
 **Scope of this release: carrying button emphasis (dspack-studio F2).** A v2 profile can now read a property of the
 label-bearing component inside a sub, and a compound's own declared property, through a value map and a closed
