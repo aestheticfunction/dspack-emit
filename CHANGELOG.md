@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.10.0 — unreleased (release candidate)
+
+**Scope of this release: carrying button emphasis (dspack-studio F2).** A v2 profile can now read a sub-component's
+declared property, and a property of the label-bearing component inside a sub, through a closed vocabulary. Profiles
+that use none of the new forms emit exactly what 0.9.0 emitted: catalogs, reports and messages, at both A2UI versions.
+The packaged v1 profile and its outputs are unchanged.
+
+- **E1 `sub(<id>).props.<prop>`** (routes only): one declared property of the first node, in document order and the
+  node itself included, whose component is one of the subs. The contract must declare the property on that sub.
+- **E2 `sub(<id>).label.props.<prop>`** (routes only): a property of the component `sub(<id>).label` reads: same
+  component, same predicate, never an incidental descendant.
+- A property read is a read, not a consumption: it resolves no sub's coverage, claims nothing from a slot region,
+  takes exactly one selector, and writes after consumption.
+- **E3 `valueMap` and `default`** on property-read routes only. An unmapped value passes through unchanged and is never
+  defaulted. The default applies only when the named component exists and does not state the property; with no
+  component, the destination stays absent.
+- **E4 closed vocabulary.** The destination's enum (structural `schema.enum` or propMap `targetEnum`) is enforced. Map
+  values and defaults outside it refuse at load; a routed value outside it refuses at emission, naming the route, the
+  selector, the destination and the value. A `valueMap` or `default` needs such an enum.
+- **E5 report honesty (v2 only).** A declared prop read verbatim by a v2 `self.props.<prop>` route is reported
+  `maps-cleanly` into the route's destination, with no `dropped-prop` warning. v1 reports are unchanged, including the
+  same inaccuracy for v1 `structuralPassthrough` of a declared prop: a known v1 limitation, kept for byte compatibility.
+- **E6** profile version stays `"2"`. The profile schema admits the two new spellings in routes alone, so 0.9.0 and
+  earlier refuse a profile that uses them at load, rather than misreading it.
+- **E7** a test locks 0.9.0's output for the production shadcn/ui v3 pair; `byte-neutral.test.ts` continues to pin the
+  packaged pairs.
+
 ## 0.9.0 — 2026-11-29
 
 **Scope of this release: A2UI 1.0 catalogs and messages.** dspack-emit emits a conformant A2UI 1.0 catalog (0.8.0)
