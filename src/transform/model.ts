@@ -125,7 +125,25 @@ export type Selector =
    */
   | { kind: "self-id" }
   /** No source: a declarative A2UI action synthesized from a deterministic slug. */
-  | { kind: "synthesized-action" };
+  | { kind: "synthesized-action" }
+  /**
+   * E1: one declared property of the first node, in document order and the
+   * node itself included, whose component is one of `subs`. A READ, never a
+   * consumption: it accounts for no sub-component and moves nothing out of the
+   * subtree. Route-only, with exactly one selector.
+   */
+  | { kind: "sub-prop"; subs: string[]; prop: string }
+  /**
+   * E2: one property of the label-bearing component `sub-label` reads — the
+   * first descendant inside one of `subs` that carries text and whose own plan
+   * projects text as a child label. Same component, same predicate; never an
+   * incidental descendant that happens to carry the property. Route-only.
+   */
+  | { kind: "sub-label-prop"; subs: string[]; prop: string };
+
+/** E1/E2: the selectors that read a sub-component's property rather than consuming it. */
+export const isPropRead = (s: Selector): s is Extract<Selector, { kind: "sub-prop" | "sub-label-prop" }> =>
+  s.kind === "sub-prop" || s.kind === "sub-label-prop";
 
 /**
  * Where information lands on the emitted instance. Names are literal — never
@@ -159,6 +177,12 @@ export enum WriteOrder {
   Verbatim = 10,
   /** Sub-scoped consumption. Resolved by ONE document-order walk (see below). */
   Consume = 20,
+  /**
+   * E1/E2 property reads. After consumption, so the consumed values are
+   * settled first and a property read can never decide which sibling a
+   * consuming route takes; before every collect.
+   */
+  SubProp = 25,
   /** Repetition, and the caption-style routes that belong to the same strategy. */
   CollectLead = 30,
   Collect = 31,
@@ -186,6 +210,24 @@ export interface Route {
    * Making it a field rather than a code path keeps the difference reviewable.
    */
   overwrite?: boolean;
+  /**
+   * E3, property reads only: translates the source's vocabulary onto the
+   * destination's. A value with no entry passes through unchanged (and is then
+   * held to the destination's vocabulary, E4) — never silently defaulted.
+   */
+  valueMap?: Record<string, string>;
+  /**
+   * E3, property reads only: written when the component the selector names
+   * EXISTS and does not state the property. With no such component the
+   * destination stays absent; a default never conjures a component.
+   */
+  default?: string;
+  /**
+   * E4, property reads only: the destination's closed vocabulary, resolved at
+   * load from the plan's structural slot (`schema.enum`) or propMap entry
+   * (`targetEnum`). A routed value outside it refuses at emission.
+   */
+  vocabulary?: readonly string[];
   /** Which authored directive produced this route — provenance for fidelity. */
   origin: string;
 }
@@ -325,6 +367,10 @@ export function describeSelector(s: Selector): string {
       return "self.id";
     case "synthesized-action":
       return "synthesized.action";
+    case "sub-prop":
+      return `sub(${s.subs.join("|")}).props.${s.prop}`;
+    case "sub-label-prop":
+      return `sub(${s.subs.join("|")}).label.props.${s.prop}`;
   }
 }
 
@@ -359,6 +405,8 @@ export function referencedSubs(model: SurfaceModel): Map<string, string> {
     if (!subs.has(id)) subs.set(id, how);
   };
 
+  // E1/E2 property reads are deliberately absent: reading a sub's property
+  // consumes nothing, so it cannot resolve that sub's coverage decision.
   const fromSelector = (s: Selector, how: string): void => {
     if (s.kind === "sub-text" || s.kind === "sub-label" || s.kind === "sub-text-lift" || s.kind === "subtree-text" || s.kind === "sub-children") {
       for (const id of s.subs) note(id, how);

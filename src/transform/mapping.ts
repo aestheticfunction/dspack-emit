@@ -5,7 +5,7 @@
  * dspack JSON and the profile — never framework code.
  */
 import { surfaceModelOf } from "./desugar.js";
-import { deriveSubCoverage } from "./model.js";
+import { deriveSubCoverage, describeDestination } from "./model.js";
 import type {
   CoverageEntry,
   DspackComponent,
@@ -60,7 +60,7 @@ export function mapDspack(doc: DspackDoc, profile: Profile): MappingResult {
       });
       return;
     }
-    components[plan.a2ui] = buildComponent(plan, dspackComp, fidelity, warnings);
+    components[plan.a2ui] = buildComponent(plan, dspackComp, fidelity, warnings, profile.language);
     componentOrder.push(plan.a2ui);
   };
 
@@ -211,6 +211,7 @@ function buildComponent(
   dspackComp: DspackComponent | undefined,
   fidelity: FidelityEntry[],
   warnings: Warning[],
+  language: Profile["language"],
 ): Json {
   const properties: Json = { component: { const: plan.a2ui } };
   const objSchema: Json = {
@@ -283,10 +284,37 @@ function buildComponent(
     properties[pp.a2ui] = prop;
   }
 
+  // E5 (v2 profiles only): a declared prop a v2 surface route reads verbatim
+  // (self.props.<prop>) IS carried — into the destination the route names,
+  // which the plan must declare — so reporting it cannot-represent with a
+  // dropped-prop warning would be false. v1 stays frozen: its reports are a
+  // compatibility surface (byte-neutral.test.ts), so the same shape there keeps
+  // its historical, inaccurate classification. Recorded as a known v1 limitation.
+  const routedSourceProps = new Map<string, { origin: string; to: string; name: string }>();
+  if (language === "v2" && plan.dspackId) {
+    for (const r of surfaceModelOf(plan).routes) {
+      for (const sel of r.from) {
+        if (sel.kind === "self-prop" && !routedSourceProps.has(sel.prop)) {
+          routedSourceProps.set(sel.prop, { origin: r.origin, to: describeDestination(r.to), name: r.to.name });
+        }
+      }
+    }
+  }
+
   // dspack props that did not map at all -> cannot-represent.
   if (plan.dspackId && dspackComp?.props) {
     for (const srcProp of Object.keys(dspackComp.props)) {
       if (mappedSourceProps.has(srcProp)) continue;
+      const routed = routedSourceProps.get(srcProp);
+      if (routed) {
+        fidelity.push({
+          source: `components.${plan.dspackId}.props.${srcProp}`,
+          target: `components.${plan.a2ui}.properties.${routed.name}`,
+          class: "maps-cleanly",
+          note: `Carried verbatim by the surface route ${routed.origin} (self.props.${srcProp} -> ${routed.to}) into the plan's declared '${routed.name}'.`,
+        });
+        continue;
+      }
       fidelity.push({
         source: `components.${plan.dspackId}.props.${srcProp}`,
         target: "(dropped)",

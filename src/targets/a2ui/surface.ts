@@ -46,7 +46,7 @@ import { collectChildren } from "../csr.js";
 import { Band, Diagnostics, Phase } from "./diagnostics.js";
 import { surfaceModelOf } from "../../transform/desugar.js";
 import { validateProfileAgainstContract } from "../../transform/validate-v2.js";
-import { describeSelector, emptySurfaceModel, isCollect, WriteOrder, type Collect, type Donation, type Route, type Selector, type SurfaceModel } from "../../transform/model.js";
+import { describeSelector, emptySurfaceModel, isCollect, isPropRead, WriteOrder, type Collect, type Donation, type Route, type Selector, type SurfaceModel } from "../../transform/model.js";
 import type { A2uiVersion } from "../../types.js";
 import { a2uiDialect, type A2uiDialect } from "./dialect.js";
 
@@ -475,6 +475,10 @@ class SurfaceEmitter {
         steps.push({ order: route.order, run: () => this.applySlotRoute(node, model, route, rule, instance, path, treePath) });
         continue;
       }
+      if (route.order === WriteOrder.SubProp) {
+        steps.push({ order: route.order, run: () => this.applyPropRead(node, route, rule, instance, path, treePath) });
+        continue;
+      }
       steps.push({ order: route.order, run: () => this.applyRoute(node, route, rule, instance, id, path, treePath) });
     }
     for (const [rule, collect] of model.collects.entries()) {
@@ -532,9 +536,7 @@ class SurfaceEmitter {
           }
         } else if (primary.kind === "sub-label") {
           if (n !== node && n.text !== undefined && primary.subs.some((sub) => insideSubs.has(sub))) {
-            const plan = this.byDspackId.get(n.component);
-            const bearsLabel = plan !== undefined && surfaceModelOf(plan).routes.some((r) => r.to.kind === "text-child");
-            if (bearsLabel) {
+            if (this.bearsLabel(n.component)) {
               instance[route.to.name] = n.text;
               record(route, rule, nPath, n.component);
             }
@@ -722,22 +724,10 @@ class SurfaceEmitter {
         return hit;
       }
 
-      case "sub-label": {
+      case "sub-label":
         // Only a label-bearing component qualifies — one whose own model routes
         // its text to a text-child destination — never incidental descendant text.
-        let hit: string | undefined;
-        const visit = (n: SurfaceNode, insideSub: boolean): void => {
-          if (hit === undefined && insideSub && n !== node && n.text !== undefined) {
-            const plan = this.byDspackId.get(n.component);
-            const bearsLabel =
-              plan !== undefined && surfaceModelOf(plan).routes.some((r) => r.to.kind === "text-child");
-            if (bearsLabel) hit = n.text;
-          }
-          for (const child of collectChildren(n)) visit(child.node, insideSub || selector.subs.includes(n.component));
-        };
-        visit(node, false);
-        return hit;
-      }
+        return this.labelBearer(node, selector.subs, path)?.node.text;
 
       case "sub-text-lift": {
         // Audited lift: relocation of text that exists, never synthesis. If
@@ -780,8 +770,128 @@ class SurfaceEmitter {
 
       case "children":
       case "synthesized-action":
+      // E1/E2 are applied by applyPropRead, never resolved as fallbacks (a
+      // property read takes exactly one selector).
+      case "sub-prop":
+      case "sub-label-prop":
         return undefined;
     }
+  }
+
+  /** Whether `component`'s own plan projects its text as a child label — the one label-bearing predicate. */
+  private bearsLabel(component: string): boolean {
+    const plan = this.byDspackId.get(component);
+    return plan !== undefined && surfaceModelOf(plan).routes.some((r) => r.to.kind === "text-child");
+  }
+
+  /**
+   * The component `sub(<subs>).label` reads: the first descendant, in document
+   * order, inside one of `subs` that carries text and bears a label. Shared by
+   * the label read and the E2 property read, so "the trigger's Button" is one
+   * component however it is asked about.
+   */
+  private labelBearer(node: SurfaceNode, subs: readonly string[], path: string): { node: SurfaceNode; path: string } | undefined {
+    let hit: { node: SurfaceNode; path: string } | undefined;
+    const visit = (n: SurfaceNode, nPath: string, insideSub: boolean): void => {
+      if (hit !== undefined) return;
+      if (insideSub && n !== node && n.text !== undefined && this.bearsLabel(n.component)) {
+        hit = { node: n, path: nPath };
+        return;
+      }
+      const inside = insideSub || subs.includes(n.component);
+      collectChildren(n).forEach((child, i) => visit(child.node, `${nPath}${child.suffix}[${i}]`, inside));
+    };
+    visit(node, path, false);
+    return hit;
+  }
+
+  /** E1: the first node, in document order and the node itself included, whose component is one of `subs`. */
+  private firstOfSubs(node: SurfaceNode, subs: readonly string[], path: string): { node: SurfaceNode; path: string } | undefined {
+    let hit: { node: SurfaceNode; path: string } | undefined;
+    const visit = (n: SurfaceNode, nPath: string): void => {
+      if (hit !== undefined) return;
+      if (subs.includes(n.component)) {
+        hit = { node: n, path: nPath };
+        return;
+      }
+      collectChildren(n).forEach((child, i) => visit(child.node, `${nPath}${child.suffix}[${i}]`));
+    };
+    visit(node, path);
+    return hit;
+  }
+
+  /**
+   * E1–E4: one property read. Names one component (E1: the first of the subs;
+   * E2: the label-bearer), reads one property, maps it through the route's
+   * valueMap (an unmapped value passes through unchanged), writes the default
+   * only when that component EXISTS and states nothing, and refuses a value
+   * outside the destination's vocabulary — naming the route, the selector,
+   * the destination and the value. With no such component the destination
+   * stays absent and nothing is recorded: a default never conjures one.
+   */
+  private applyPropRead(
+    node: SurfaceNode,
+    route: Route,
+    rule: number,
+    instance: Json,
+    path: string,
+    treePath: readonly number[],
+  ): void {
+    const selector = route.from[0];
+    if (!isPropRead(selector)) return;
+    const target =
+      selector.kind === "sub-prop" ? this.firstOfSubs(node, selector.subs, path) : this.labelBearer(node, selector.subs, path);
+    if (!target) return;
+
+    const stated = target.node.props?.[selector.prop];
+    let value: unknown;
+    let note: string | undefined;
+    if (stated === undefined) {
+      if (route.default === undefined) return;
+      value = route.default;
+      note = `default '${route.default}': '${target.node.component}' states no '${selector.prop}'`;
+    } else if (route.valueMap && typeof stated === "string" && Object.prototype.hasOwnProperty.call(route.valueMap, stated)) {
+      value = route.valueMap[stated];
+      if (value !== stated) note = `value map: '${stated}' → '${value as string}'`;
+    } else {
+      value = stated;
+    }
+
+    if (route.vocabulary && !(typeof value === "string" && route.vocabulary.includes(value))) {
+      throw new EmitSurfaceError(
+        `${route.origin} (${describeSelector(selector)} → ${route.to.name}): '${target.node.component}' at ${target.path} states ` +
+          `${selector.prop} ${JSON.stringify(stated)}` +
+          (value !== stated ? `, mapped to ${JSON.stringify(value)},` : "") +
+          ` outside '${route.to.name}''s vocabulary (${route.vocabulary.join(", ")}); ` +
+          `an off-vocabulary value is refused, never passed through or defaulted`,
+        path,
+      );
+    }
+
+    const landed = this.write(instance, route.to.name, value as Json[keyof Json], route.overwrite);
+    this.diagnostics.pushFidelity(
+      landed
+        ? {
+            source: `${target.path} (${target.node.component}.props.${selector.prop})`,
+            destination: route.to.name,
+            origin: route.origin,
+            kind: "projected",
+            class: note === undefined ? "maps-cleanly" : "synthesis-defaults",
+            ...(note !== undefined ? { note } : {}),
+          }
+        : {
+            source: `${target.path} (${target.node.component}.props.${selector.prop})`,
+            destination: "(discarded)",
+            origin: route.origin,
+            kind: "dropped",
+            class: "lossy",
+            note: `'${route.to.name}' was already written by an earlier phase; the read value did not land`,
+          },
+      treePath,
+      Band.BeforeChildren,
+      Phase.PropMap,
+      rule,
+    );
   }
 
   /** CSR props -> A2UI props via the profile's existing PropPlan projections. */
@@ -1296,7 +1406,7 @@ class SurfaceEmitter {
     const claimed = new Set<string>();
     for (const r of model.routes) {
       if (r === route) continue;
-      for (const s of r.from) if ("subs" in s) for (const id of s.subs as string[]) claimed.add(id);
+      for (const s of r.from) if ("subs" in s && !isPropRead(s)) for (const id of s.subs as string[]) claimed.add(id);
     }
     for (const c of model.collects) for (const id of [...c.of, ...(c.join?.with ?? [])]) claimed.add(id);
 
@@ -1350,7 +1460,7 @@ class SurfaceEmitter {
     treePath: readonly number[],
   ): void {
     const claimed = new Set<string>();
-    for (const r of model.routes) for (const s of r.from) if ("subs" in s) for (const id of s.subs as string[]) claimed.add(id);
+    for (const r of model.routes) for (const s of r.from) if ("subs" in s && !isPropRead(s)) for (const id of s.subs as string[]) claimed.add(id);
     for (const c of model.collects) for (const id of [...c.of, ...(c.join?.with ?? [])]) claimed.add(id);
 
     for (const child of collectChildren(node)) {
@@ -1457,7 +1567,7 @@ class SurfaceEmitter {
   /** True when some route already consumes this component's text. */
   private claimedByRoute(model: SurfaceModel, component: string): boolean {
     return model.routes.some((r) =>
-      r.from.some((s) => "subs" in s && (s.subs as string[]).includes(component)),
+      r.from.some((s) => "subs" in s && !isPropRead(s) && (s.subs as string[]).includes(component)),
     );
   }
 
